@@ -77,6 +77,7 @@ import { DatabaseTimeoutInterceptor } from './common/database.interceptor';
 import { DeprecationInterceptor } from './common/interceptors/deprecation.interceptor';
 import { ReadReplicaInterceptor } from './common/interceptors/read-replica.interceptor';
 import { FieldFilteringInterceptor } from './common/interceptors/field-filtering.interceptor';
+import { ContentNegotiationInterceptor } from './common/interceptors/content-negotiation.interceptor';
 import { DatabaseBackpressureService } from './database/database-backpressure.service';
 import { DatabaseBackpressureInterceptor } from './database/database-backpressure.interceptor';
 import { createDatabaseConnectionOptions } from './database/database-config';
@@ -322,6 +323,11 @@ const appLogger = new Logger('AppModule');
       useClass: AllExceptionsFilter,
     },
     DatabaseBackpressureService,
+    // Registered first so it formats the response after all other mapping.
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: ContentNegotiationInterceptor,
+    },
     {
       provide: APP_INTERCEPTOR,
       useClass: DatabaseBackpressureInterceptor,
