@@ -10,11 +10,13 @@ This document defines the strategy for versioning, deprecating, and migrating th
 
 Chioma uses **URI Versioning** for major API versions. This approach makes it easy to track versions in server logs and enables side-by-side deployment of multiple versions.
 
-- **v1 (Current):** `https://api.chioma.app/api/...`
+- **v1 (Current):** `https://api.chioma.app/api/v1/...`
 - **v2 (Future):** `https://api.chioma.app/api/v2/...`
 
 > [!NOTE]
-> The `/api` prefix without a version segment defaults to **v1** via the NestJS `defaultVersion: '1'` configuration.
+> Controllers without an explicit version are served as **v1** (`defaultVersion: '1'` in `src/main.ts`). The version segment is required in the URL: `/api/...` without it does not match.
+
+To add a v2 handler and leave v1 unchanged, mark it with `@Version('2')`; it is then served under `/api/v2/...` (#1938).
 
 ---
 
