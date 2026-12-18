@@ -52,4 +52,14 @@ describe('ContentNegotiationInterceptor (#1936)', () => {
       '<?xml version="1.0" encoding="UTF-8"?><response><entry key="a b">&lt;x&gt;</entry></response>',
     );
   });
+
+  it('writes XML list entries as item elements', async () => {
+    await expect(run('text/xml', [{ id: '1' }, { id: '2' }])).resolves.toBe(
+      '<?xml version="1.0" encoding="UTF-8"?><response><item><id>1</id></item><item><id>2</id></item></response>',
+    );
+  });
+
+  it('leaves string responses unconverted', async () => {
+    await expect(run('text/csv', 'ok')).resolves.toBe('ok');
+  });
 });

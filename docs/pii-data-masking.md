@@ -40,10 +40,25 @@ SELECT COUNT(*) FROM users WHERE email NOT LIKE '%@example.invalid';
 
 -- No unmasked phone numbers remain
 SELECT COUNT(*) FROM users
-WHERE phone IS NOT NULL AND phone NOT LIKE '% 000 000 %';
+WHERE phone_number IS NOT NULL AND phone_number NOT LIKE '% 000 000 %';
 ```
 
 Every query must return `0`.
+
+## Columns in the `users` table (#1960)
+
+Masking the plaintext columns alone leaves copies of the same data behind. Cover each column in the group:
+
+| Data | Columns |
+| --- | --- |
+| Email | `email`, `email_encrypted`, `email_hash` |
+| Phone | `phone_number`, `phone_number_encrypted`, `phone_number_hash` |
+| Name | `first_name`, `first_name_encrypted`, `last_name`, `last_name_encrypted` |
+| Wallet | `wallet_address`, `wallet_address_encrypted`, `wallet_address_hash` |
+| Tokens | `verification_token`, `reset_token`, `refresh_token` |
+| Other | `password`, `avatar_url` |
+
+Set the encrypted and hash columns to `NULL`, or regenerate them from the masked value with non-production keys. Wallet columns are listed for completeness; the rule above keeps the address itself. This list covers `users` only, not other tables.
 
 ## Adding new PII columns
 
