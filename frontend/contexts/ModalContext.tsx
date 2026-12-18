@@ -14,6 +14,7 @@ export type ModalType =
   | 'disputeDetail'
   | 'evidenceUpload'
   | 'payment'
+  | 'stripePayment'
   | 'refund'
   | 'userManagement'
   | 'refundRequest'

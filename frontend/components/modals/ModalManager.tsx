@@ -67,6 +67,13 @@ const PaymentModal = dynamic(
     import('@/components/payments/PaymentModal').then((m) => m.PaymentModal),
   { ssr: false },
 );
+const StripePaymentModal = dynamic(
+  () =>
+    import('@/components/payments/StripePaymentModal').then(
+      (m) => m.StripePaymentModal,
+    ),
+  { ssr: false },
+);
 const RefundModal = dynamic(
   () => import('./RefundModal').then((m) => m.RefundModal),
   { ssr: false },
@@ -378,6 +385,24 @@ export const ModalManager: React.FC = () => {
           onSubmit={
             modalState.data?.onSubmit as
               ((data: PaymentData) => Promise<void>) | undefined
+          }
+        />
+      );
+
+    case 'stripePayment':
+      return (
+        <StripePaymentModal
+          isOpen={modalState.isOpen}
+          onClose={closeModal}
+          agreementId={modalState.data?.agreementId as string | undefined}
+          amount={modalState.data?.amount as number | undefined}
+          currency={modalState.data?.currency as string | undefined}
+          dueDate={modalState.data?.dueDate as string | undefined}
+          description={modalState.data?.description as string | undefined}
+          onSuccess={
+            modalState.data?.onSuccess as
+              | ((paymentId: string) => Promise<void>)
+              | undefined
           }
         />
       );

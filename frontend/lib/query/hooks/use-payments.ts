@@ -670,3 +670,77 @@ export function useDeletePaymentMethod() {
     },
   });
 }
+
+// ─── Stripe Card Payments ────────────────────────────────────────────────────
+
+export interface CreateStripePaymentIntentPayload {
+  agreementId: string;
+  amount: number;
+  currency?: string;
+  description?: string;
+}
+
+export interface StripePaymentIntent {
+  paymentIntentId: string;
+  clientSecret: string;
+  amount: number;
+  currency: string;
+  status: string;
+}
+
+export interface ConfirmStripePaymentPayload {
+  paymentIntentId: string;
+  agreementId?: string;
+}
+
+/**
+ * Create a Stripe PaymentIntent for a card payment.
+ * POST /payments/stripe/payment-intent
+ *
+ * The backend owns the Stripe secret key and returns a `clientSecret` that
+ * Stripe Elements uses to confirm the payment in the browser, so raw card
+ * data never reaches our servers.
+ */
+export function useCreateStripePaymentIntent() {
+  return useMutation({
+    mutationFn: async (payload: CreateStripePaymentIntentPayload) => {
+      const { data } = await apiClient.post<StripePaymentIntent>(
+        '/payments/stripe/payment-intent',
+        payload,
+      );
+      return data;
+    },
+  });
+}
+
+/**
+ * Finalize a Stripe payment after Stripe confirms the card client-side.
+ * POST /payments/stripe/confirm
+ *
+ * Persists the resulting Payment record and keeps the payments/transactions
+ * caches in sync with the webhook-driven backend state.
+ */
+export function useConfirmStripePayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: ConfirmStripePaymentPayload) => {
+      const { data } = await apiClient.post<Payment>(
+        '/payments/stripe/confirm',
+        payload,
+      );
+      return data;
+    },
+    onSuccess: (created) => {
+      [queryKeys.payments.all, queryKeys.transactions.all].forEach((key) =>
+        queryClient.invalidateQueries({ queryKey: key }),
+      );
+
+      if (created?.agreementId) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.byAgreement(created.agreementId),
+        });
+      }
+    },
+  });
+}

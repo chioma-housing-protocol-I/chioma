@@ -25,6 +25,7 @@ const publicEnvSchema = z.object({
   NEXT_PUBLIC_SOROBAN_RPC_URL: z.string().url().optional(),
   NEXT_PUBLIC_STELLAR_HORIZON_URL: z.string().url().optional(),
   NEXT_PUBLIC_USE_MOCK_API: z.enum(['true', 'false']).optional(),
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().optional(),
 });
 
 // NEXT_PUBLIC_* vars must be referenced as static property accesses so
@@ -38,6 +39,8 @@ const rawPublicEnv = {
   NEXT_PUBLIC_SOROBAN_RPC_URL: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL,
   NEXT_PUBLIC_STELLAR_HORIZON_URL: process.env.NEXT_PUBLIC_STELLAR_HORIZON_URL,
   NEXT_PUBLIC_USE_MOCK_API: process.env.NEXT_PUBLIC_USE_MOCK_API,
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:
+    process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
 };
 
 function formatZodError(error: z.ZodError): string {
