@@ -247,6 +247,20 @@ export default function ModalsDemoContent() {
             }),
         },
         {
+          label: 'Pay with Card (Stripe)',
+          onClick: () =>
+            openModal('stripePayment', {
+              agreementId: '123',
+              amount: 2500,
+              currency: 'USD',
+              dueDate: new Date().toISOString(),
+              description: 'Monthly rent',
+              onSuccess: async (paymentId: string) => {
+                console.log('Stripe payment recorded:', paymentId);
+              },
+            }),
+        },
+        {
           label: 'Process Refund',
           onClick: () =>
             openModal('refund', {
