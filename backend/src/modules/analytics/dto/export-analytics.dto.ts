@@ -1,7 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional } from 'class-validator';
-import { LandlordAnalyticsQueryDto } from './landlord-analytics-query.dto';
-import { IsEnum, IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum ExportType {
@@ -17,18 +15,16 @@ export enum ExportFormat {
   EXCEL = 'excel',
 }
 
-export class ExportAnalyticsDto extends LandlordAnalyticsQueryDto {
-  @ApiPropertyOptional({ enum: ExportFormat, default: ExportFormat.JSON })
-  @IsOptional()
-  @IsEnum(ExportFormat)
-  format?: ExportFormat = ExportFormat.JSON;
 export class ExportAnalyticsDto {
+  @ApiPropertyOptional({ enum: ExportType, default: ExportType.ALL })
   @IsEnum(ExportType)
   exportType: ExportType;
 
+  @ApiPropertyOptional({ enum: ExportFormat, default: ExportFormat.JSON })
   @IsEnum(ExportFormat)
   format: ExportFormat;
 
+  @ApiPropertyOptional({ minimum: 1, maximum: 365 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -36,14 +32,17 @@ export class ExportAnalyticsDto {
   @Max(365)
   days?: number;
 
+  @ApiPropertyOptional({ description: 'ISO-8601 start date of the window' })
   @IsOptional()
   @IsString()
   startDate?: string;
 
+  @ApiPropertyOptional({ description: 'ISO-8601 end date of the window' })
   @IsOptional()
   @IsString()
   endDate?: string;
 
+  @ApiPropertyOptional({ description: 'Restrict the export to one property' })
   @IsOptional()
   @IsString()
   propertyId?: string;

@@ -57,7 +57,7 @@ export class AnalyticsService {
     private readonly queueManagementService: QueueManagementService,
   ) {}
 
-  async exportAnalytics(
+  async exportAnalyticsFile(
     ownerId: string,
     format: ExportFormat = ExportFormat.JSON,
     days = 30,
@@ -565,7 +565,8 @@ export class AnalyticsService {
     };
   }
 
-  async exportAnalytics(userId: string, dto: ExportAnalyticsDto) {
+  /** Structured export payload returned by POST /analytics/export. */
+  async exportAnalyticsData(userId: string, dto: ExportAnalyticsDto) {
     const { exportType, format, days, startDate } = dto;
     const normalizedDays = days ? this.normalizeDays(days) : 30;
     const exportEndDate = new Date();
