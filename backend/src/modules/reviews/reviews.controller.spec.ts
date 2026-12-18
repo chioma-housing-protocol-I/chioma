@@ -13,6 +13,8 @@ describe('ReviewsController', () => {
       | 'create'
       | 'getUserReviews'
       | 'getPropertyReviews'
+      | 'getUserRatingSummary'
+      | 'getPropertyRatingSummary'
       | 'reportReview'
       | 'postGuestReview'
       | 'postHostReview'
@@ -29,6 +31,8 @@ describe('ReviewsController', () => {
       create: jest.fn(),
       getUserReviews: jest.fn(),
       getPropertyReviews: jest.fn(),
+      getUserRatingSummary: jest.fn(),
+      getPropertyRatingSummary: jest.fn(),
       reportReview: jest.fn(),
       postGuestReview: jest.fn(),
       postHostReview: jest.fn(),
@@ -100,6 +104,34 @@ describe('ReviewsController', () => {
       controller.getPropertyReviews('prop-1', { page: 1, limit: 20 }),
     ).resolves.toEqual(reviews);
     expect(service.getPropertyReviews).toHaveBeenCalledWith('prop-1', 1, 20);
+  });
+
+  it('delegates user rating summary lookup to the service', async () => {
+    const summary = {
+      average: 4.5,
+      total: 2,
+      distribution: { '1': 0, '2': 0, '3': 0, '4': 1, '5': 1 },
+    };
+    service.getUserRatingSummary.mockResolvedValue(summary as never);
+
+    await expect(controller.getUserRatingSummary('user-1')).resolves.toEqual(
+      summary,
+    );
+    expect(service.getUserRatingSummary).toHaveBeenCalledWith('user-1');
+  });
+
+  it('delegates property rating summary lookup to the service', async () => {
+    const summary = {
+      average: 0,
+      total: 0,
+      distribution: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+    };
+    service.getPropertyRatingSummary.mockResolvedValue(summary as never);
+
+    await expect(
+      controller.getPropertyRatingSummary('prop-1'),
+    ).resolves.toEqual(summary);
+    expect(service.getPropertyRatingSummary).toHaveBeenCalledWith('prop-1');
   });
 
   it('delegates review reporting to the service', async () => {
