@@ -87,6 +87,18 @@ export class ReviewsController {
     return this.reviewsService.getUserReviews(userId, query.page, query.limit);
   }
 
+  @Get('user/:userId/rating-summary')
+  @ApiOperation({
+    summary: 'Get the aggregated rating summary for a landlord/user',
+    description:
+      'Average rating, total review count and 1-5 star distribution for a reviewed user.',
+  })
+  @ApiParam({ name: 'userId', description: 'User ID (reviewee)' })
+  @ApiResponse({ status: 200, description: 'Rating summary' })
+  async getUserRatingSummary(@Param('userId') userId: string) {
+    return this.reviewsService.getUserRatingSummary(userId);
+  }
+
   @Get('property/:propertyId')
   @ApiOperation({ summary: 'Get reviews for a property' })
   @ApiParam({ name: 'propertyId', description: 'Property ID' })
@@ -100,6 +112,18 @@ export class ReviewsController {
       query.page,
       query.limit,
     );
+  }
+
+  @Get('property/:propertyId/rating-summary')
+  @ApiOperation({
+    summary: 'Get the aggregated rating summary for a property',
+    description:
+      'Average rating, total review count and 1-5 star distribution for a property.',
+  })
+  @ApiParam({ name: 'propertyId', description: 'Property ID' })
+  @ApiResponse({ status: 200, description: 'Rating summary' })
+  async getPropertyRatingSummary(@Param('propertyId') propertyId: string) {
+    return this.reviewsService.getPropertyRatingSummary(propertyId);
   }
 
   @Post('report/:reviewId')
