@@ -5,3 +5,7 @@ export * from './query-compliance-report.dto';
 export * from './resolve-incident.dto';
 export * from './anchor-audit-logs.dto';
 export * from './delegate-permission.dto';
+export * from './create-role.dto';
+export * from './update-role.dto';
+export * from './create-permission.dto';
+export * from './update-permission.dto';

@@ -8,6 +8,7 @@ import {
 import * as request from 'supertest';
 import { AdminUsersController } from './admin-users.controller';
 import { UsersService } from './users.service';
+import { RbacService } from '../../common/rbac';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { IpAccessControlGuard } from '../auth/guards/ip-access-control.guard';
 import { AuditLogInterceptor } from '../audit/interceptors/audit-log.interceptor';
@@ -20,6 +21,8 @@ describe('AdminUsersController', () => {
     adminDeactivateAccount: jest.Mock;
     adminVerifyAccount: jest.Mock;
     adminRestoreAccount: jest.Mock;
+    getUserById: jest.Mock;
+    updateUserRole: jest.Mock;
   };
   let currentUser: { id: string; role: UserRole };
 
@@ -29,11 +32,13 @@ describe('AdminUsersController', () => {
       adminDeactivateAccount: jest.fn(),
       adminVerifyAccount: jest.fn(),
       adminRestoreAccount: jest.fn(),
+      getUserById: jest.fn(),
+      updateUserRole: jest.fn(),
     };
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       controllers: [AdminUsersController],
-      providers: [{ provide: UsersService, useValue: mock }],
+      providers: [{ provide: UsersService, useValue: mock }, RbacService],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({
@@ -99,6 +104,14 @@ describe('AdminUsersController', () => {
         .post('/admin/users/user-2/restore')
         .expect(403);
       expect(usersService.adminRestoreAccount).not.toHaveBeenCalled();
+    });
+
+    it('denies assigning a role', async () => {
+      await request(app.getHttpServer())
+        .patch('/admin/users/user-2/role')
+        .send({ role: UserRole.AGENT })
+        .expect(403);
+      expect(usersService.updateUserRole).not.toHaveBeenCalled();
     });
   });
 
@@ -171,6 +184,55 @@ describe('AdminUsersController', () => {
         'user-2',
         'admin-1',
       );
+    });
+
+    it('assigns a manageable role to a user', async () => {
+      usersService.getUserById.mockResolvedValue({
+        id: 'user-2',
+        role: UserRole.USER,
+      });
+      usersService.updateUserRole.mockResolvedValue({
+        id: 'user-2',
+        role: UserRole.AGENT,
+      });
+
+      const res = await request(app.getHttpServer())
+        .patch('/admin/users/user-2/role')
+        .send({ role: UserRole.AGENT })
+        .expect(200);
+
+      expect(res.body.role).toBe(UserRole.AGENT);
+      expect(usersService.updateUserRole).toHaveBeenCalledWith(
+        'user-2',
+        UserRole.AGENT,
+        'admin-1',
+      );
+    });
+
+    it('rejects promoting a user above the actor role', async () => {
+      usersService.getUserById.mockResolvedValue({
+        id: 'user-2',
+        role: UserRole.USER,
+      });
+
+      await request(app.getHttpServer())
+        .patch('/admin/users/user-2/role')
+        .send({ role: UserRole.SUPER_ADMIN })
+        .expect(403);
+      expect(usersService.updateUserRole).not.toHaveBeenCalled();
+    });
+
+    it('rejects changing the role of a higher-privileged user', async () => {
+      usersService.getUserById.mockResolvedValue({
+        id: 'super-1',
+        role: UserRole.SUPER_ADMIN,
+      });
+
+      await request(app.getHttpServer())
+        .patch('/admin/users/super-1/role')
+        .send({ role: UserRole.USER })
+        .expect(403);
+      expect(usersService.updateUserRole).not.toHaveBeenCalled();
     });
   });
 });

@@ -2,6 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { EncryptionService } from './encryption.service';
 import { RbacService } from './rbac.service';
@@ -282,6 +287,193 @@ describe('RbacService', () => {
         PermissionAction.READ,
       ),
     ).not.toThrow();
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
+// RbacService - role & permission management
+// ──────────────────────────────────────────────────────────────────────────────
+
+describe('RbacService role/permission management', () => {
+  let service: RbacService;
+  let roleRepo: {
+    create: jest.Mock;
+    save: jest.Mock;
+    find: jest.Mock;
+    findOne: jest.Mock;
+    remove: jest.Mock;
+  };
+  let permissionRepo: {
+    create: jest.Mock;
+    save: jest.Mock;
+    find: jest.Mock;
+    findOne: jest.Mock;
+    remove: jest.Mock;
+  };
+
+  beforeEach(async () => {
+    roleRepo = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      findOne: jest.fn(),
+      remove: jest.fn(),
+    };
+    permissionRepo = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      findOne: jest.fn(),
+      remove: jest.fn(),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RbacService,
+        { provide: getRepositoryToken(Role), useValue: roleRepo },
+        { provide: getRepositoryToken(Permission), useValue: permissionRepo },
+      ],
+    }).compile();
+
+    service = module.get<RbacService>(RbacService);
+  });
+
+  describe('createRole', () => {
+    it('creates a role when the name is free', async () => {
+      roleRepo.findOne.mockResolvedValue(null);
+      const created = { id: 'role-1', name: 'moderator', permissions: [] };
+      roleRepo.create.mockReturnValue(created);
+      roleRepo.save.mockResolvedValue(created);
+
+      await expect(service.createRole({ name: 'moderator' })).resolves.toBe(
+        created,
+      );
+      expect(roleRepo.save).toHaveBeenCalled();
+    });
+
+    it('rejects a duplicate role name', async () => {
+      roleRepo.findOne.mockResolvedValue({ id: 'role-1', name: 'moderator' });
+
+      await expect(service.createRole({ name: 'moderator' })).rejects.toThrow(
+        ConflictException,
+      );
+      expect(roleRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateRole', () => {
+    it('replaces the role permission set', async () => {
+      const role = { id: 'role-1', name: 'moderator', permissions: [] };
+      roleRepo.findOne.mockResolvedValueOnce(role);
+      permissionRepo.find.mockResolvedValue([{ id: 'p-1' }, { id: 'p-2' }]);
+      roleRepo.save.mockImplementation(async (r) => r);
+
+      const result = await service.updateRole('role-1', {
+        permissionIds: ['p-1', 'p-2'],
+      });
+
+      expect(result.permissions).toHaveLength(2);
+      expect(roleRepo.save).toHaveBeenCalled();
+    });
+
+    it('throws when the role does not exist', async () => {
+      roleRepo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.updateRole('missing', { name: 'renamed' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects unknown permission ids', async () => {
+      roleRepo.findOne.mockResolvedValueOnce({ id: 'role-1', permissions: [] });
+      permissionRepo.find.mockResolvedValue([{ id: 'p-1' }]);
+
+      await expect(
+        service.updateRole('role-1', { permissionIds: ['p-1', 'p-2'] }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('deleteRole', () => {
+    it('deletes a custom role', async () => {
+      const role = { id: 'role-1', systemRole: null };
+      roleRepo.findOne.mockResolvedValue(role);
+      roleRepo.remove.mockResolvedValue(role);
+
+      await service.deleteRole('role-1');
+      expect(roleRepo.remove).toHaveBeenCalledWith(role);
+    });
+
+    it('refuses to delete a system role', async () => {
+      roleRepo.findOne.mockResolvedValue({
+        id: 'role-1',
+        systemRole: 'admin',
+      });
+
+      await expect(service.deleteRole('role-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(roleRepo.remove).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('permissions management', () => {
+    it('creates a permission', async () => {
+      permissionRepo.findOne.mockResolvedValue(null);
+      const created = {
+        id: 'p-1',
+        resource: PermissionResource.REPORTS,
+        action: PermissionAction.EXPORT,
+      };
+      permissionRepo.create.mockReturnValue(created);
+      permissionRepo.save.mockResolvedValue(created);
+
+      await expect(
+        service.createPermission({
+          name: 'export:reports',
+          resource: PermissionResource.REPORTS,
+          action: PermissionAction.EXPORT,
+        }),
+      ).resolves.toBe(created);
+    });
+
+    it('rejects a duplicate resource/action pair', async () => {
+      permissionRepo.findOne.mockResolvedValue({ id: 'p-1' });
+
+      await expect(
+        service.createPermission({
+          name: 'export:reports',
+          resource: PermissionResource.REPORTS,
+          action: PermissionAction.EXPORT,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('updates a permission', async () => {
+      const permission = {
+        id: 'p-1',
+        name: 'export:reports',
+        resource: PermissionResource.REPORTS,
+        action: PermissionAction.EXPORT,
+      };
+      permissionRepo.findOne.mockResolvedValueOnce(permission);
+      permissionRepo.save.mockImplementation(async (p) => p);
+
+      const result = await service.updatePermission('p-1', {
+        name: 'export:audit',
+      });
+
+      expect(result.name).toBe('export:audit');
+    });
+
+    it('deletes a permission', async () => {
+      const permission = { id: 'p-1' };
+      permissionRepo.findOne.mockResolvedValue(permission);
+      permissionRepo.remove.mockResolvedValue(permission);
+
+      await service.deletePermission('p-1');
+      expect(permissionRepo.remove).toHaveBeenCalledWith(permission);
+    });
   });
 });
 
