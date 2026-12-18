@@ -24,6 +24,8 @@ import { usePayments } from '@/lib/query/hooks/use-payments';
 import { useModal } from '@/contexts/ModalContext';
 import { apiClient } from '@/lib/api-client';
 import type { AgreementSigningData } from '@/components/modals/types';
+import { useTutorialAutoStart } from '@/hooks/useTutorialAutoStart';
+import { TENANT_DASHBOARD_TOUR } from '@/lib/onboarding/tours';
 
 const mockAgreements = [
   {
@@ -88,6 +90,11 @@ export default function UserDashboardOverview() {
   const { openModal } = useModal();
   const router = useRouter();
   const { loading } = useAuth();
+
+  // Kick off the welcome tour for first-time tenants once the dashboard has
+  // rendered. No-ops for users who have already seen (or skipped) it.
+  useTutorialAutoStart(TENANT_DASHBOARD_TOUR, { enabled: !loading });
+
   const { data: agreementsResult } = useUserAgreements();
   const apiAgreements = agreementsResult?.data ?? [];
   const { data: paymentsData } = usePayments({ limit: 50 });
@@ -379,7 +386,10 @@ export default function UserDashboardOverview() {
 
       {/* Payment and Dispute previews */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white/5 backdrop-blur-sm rounded-3xl shadow-xl border border-white/10 p-6">
+        <div
+          data-tour="dashboard-payments"
+          className="bg-white/5 backdrop-blur-sm rounded-3xl shadow-xl border border-white/10 p-6"
+        >
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-white tracking-tight">
               Payment Preview
@@ -446,7 +456,10 @@ export default function UserDashboardOverview() {
           </div>
         </div>
 
-        <div className="bg-white/5 backdrop-blur-sm rounded-3xl shadow-xl border border-white/10 p-6">
+        <div
+          data-tour="dashboard-disputes"
+          className="bg-white/5 backdrop-blur-sm rounded-3xl shadow-xl border border-white/10 p-6"
+        >
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-white tracking-tight">
               Dispute Preview
@@ -515,7 +528,10 @@ export default function UserDashboardOverview() {
       </div>
 
       {/* Agreements Table */}
-      <div className="bg-white/5 backdrop-blur-sm rounded-3xl shadow-xl border border-white/10 overflow-hidden">
+      <div
+        data-tour="dashboard-properties"
+        className="bg-white/5 backdrop-blur-sm rounded-3xl shadow-xl border border-white/10 overflow-hidden"
+      >
         <div className="px-6 py-5 border-b border-white/5 flex items-center justify-between">
           <h3 className="text-lg font-bold text-white tracking-tight">
             Active Agreements

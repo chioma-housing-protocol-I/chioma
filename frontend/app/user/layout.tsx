@@ -13,6 +13,7 @@ import Sidebar from '@/components/user-dashboard/Sidebar';
 import { userNavItems } from '@/data/user-nav-items';
 import { ClientErrorBoundary } from '@/components/error/ClientErrorBoundary';
 import { useAuth } from '@/store/authStore';
+import { TutorialRoot } from '@/components/onboarding/TutorialRoot';
 
 const WalletConnectButton = dynamic(
   () => import('@/components/auth/WalletConnectButton'),
@@ -36,9 +37,10 @@ export default function UserDashboardLayout({
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 font-sans text-white flex flex-col lg:flex-row">
-      {/* Sidebar Component */}
-      <Sidebar
+    <TutorialRoot>
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 font-sans text-white flex flex-col lg:flex-row">
+        {/* Sidebar Component */}
+        <Sidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         navItems={userNavItems}
@@ -70,6 +72,7 @@ export default function UserDashboardLayout({
             <div className="flex items-center space-x-3 sm:space-x-4">
               <form
                 onSubmit={handleSearch}
+                data-tour="dashboard-search"
                 className="hidden md:flex relative w-64"
               >
                 <Search
@@ -98,11 +101,13 @@ export default function UserDashboardLayout({
               >
                 Add new listing
               </Link>
-              <NotificationBell
-                viewAllHref="/user/notifications"
-                size={20}
-                className="text-blue-200"
-              />
+              <span data-tour="dashboard-notifications" className="flex">
+                <NotificationBell
+                  viewAllHref="/user/notifications"
+                  size={20}
+                  className="text-blue-200"
+                />
+              </span>
               {walletAddress ? (
                 <div className="px-4 py-2.5 rounded-lg bg-green-500/20 border border-green-500/50 backdrop-blur-sm">
                   <p className="text-sm text-green-200 font-mono">
@@ -148,6 +153,7 @@ export default function UserDashboardLayout({
           </main>
         </ClientErrorBoundary>
       </div>
-    </div>
+      </div>
+    </TutorialRoot>
   );
 }
