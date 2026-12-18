@@ -2,10 +2,13 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
+  Body,
   Post,
   Query,
   UseGuards,
   UseInterceptors,
+  ForbiddenException,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -15,12 +18,14 @@ import {
 } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { AdminUserQueryDto } from './dto/admin-user-query.dto';
+import { AssignUserRoleDto } from './dto/assign-user-role.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { IpAccessControlGuard } from '../auth/guards/ip-access-control.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User, UserRole } from './entities/user.entity';
+import { RbacService } from '../../common/rbac';
 import { AuditLogInterceptor } from '../audit/interceptors/audit-log.interceptor';
 import { AuditLog } from '../audit/decorators/audit-log.decorator';
 import { AuditAction, AuditLevel } from '../audit/entities/audit-log.entity';
@@ -32,7 +37,10 @@ import { AuditAction, AuditLevel } from '../audit/entities/audit-log.entity';
 @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
 @UseInterceptors(AuditLogInterceptor)
 export class AdminUsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly rbacService: RbacService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List users (admin)' })
@@ -87,8 +95,41 @@ export class AdminUsersController {
     return this.usersService.adminRestoreAccount(id, admin.id);
   }
 
+  @Patch(':id/role')
+  @ApiOperation({ summary: 'Assign a role to a user (admin)' })
+  @ApiResponse({ status: 200, description: 'Role assigned' })
+  @ApiResponse({ status: 403, description: 'Not permitted to assign this role' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  @AuditLog({
+    action: AuditAction.PERMISSION_CHANGE,
+    entityType: 'User',
+    level: AuditLevel.SECURITY,
+    includeOldValues: true,
+    includeNewValues: true,
+  })
+  async assignRole(
+    @Param('id') id: string,
+    @Body() dto: AssignUserRoleDto,
+    @CurrentUser() admin: User,
+  ) {
+    const target = await this.usersService.getUserById(id);
+
+    if (
+      !this.rbacService.canManageRole(admin.role, target.role) ||
+      !this.rbacService.canManageRole(admin.role, dto.role)
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to assign this role',
+      );
+    }
+
+    return this.usersService.updateUserRole(id, dto.role, admin.id);
+  }
+
   @Get(':id/export')
-  @ApiOperation({ summary: 'Export a user\'s data on their behalf (admin, GDPR)' })
+  @ApiOperation({
+    summary: "Export a user's data on their behalf (admin, GDPR)",
+  })
   @ApiResponse({ status: 200, description: 'User data export successful' })
   @ApiResponse({ status: 403, description: 'Admin access required' })
   @ApiResponse({ status: 404, description: 'User not found' })

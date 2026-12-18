@@ -107,6 +107,51 @@ describe('ReviewsService', () => {
     expect(avg).toBe(0);
   });
 
+  describe('rating summary', () => {
+    it('aggregates a property rating summary with distribution', async () => {
+      jest
+        .spyOn(reviewRepo, 'find')
+        .mockResolvedValue([
+          { rating: 5 },
+          { rating: 4 },
+          { rating: 4 },
+          { rating: 2 },
+        ] as Review[]);
+
+      const summary = await service.getPropertyRatingSummary('property-1');
+
+      expect(reviewRepo.find).toHaveBeenCalledWith({
+        where: { propertyId: 'property-1' },
+      });
+      expect(summary).toEqual({
+        average: 3.8,
+        total: 4,
+        distribution: { '1': 0, '2': 1, '3': 0, '4': 2, '5': 1 },
+      });
+    });
+
+    it('returns an empty summary for a landlord with no reviews', async () => {
+      jest.spyOn(reviewRepo, 'find').mockResolvedValue([]);
+
+      const summary = await service.getUserRatingSummary('landlord-1');
+
+      expect(reviewRepo.find).toHaveBeenCalledWith({
+        where: { revieweeId: 'landlord-1' },
+      });
+      expect(summary).toEqual({
+        average: 0,
+        total: 0,
+        distribution: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+      });
+    });
+  });
+
+  it('rejects a self review', async () => {
+    await expect(
+      service.create({ reviewerId: 'a', revieweeId: 'a', rating: 5 }),
+    ).rejects.toThrow(/cannot review themselves/i);
+  });
+
   it('blocks prohibited language', async () => {
     await expect(
       service.create({

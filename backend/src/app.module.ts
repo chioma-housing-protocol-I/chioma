@@ -28,6 +28,8 @@ import { ProfileModule } from './modules/profile/profile.module';
 import { SecurityModule } from './modules/security/security.module';
 import { AuthRateLimitMiddleware } from './modules/auth/middleware/rate-limit.middleware';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { BatchModule } from './modules/batch/batch.module';
+import { FavoritesNotificationsBatchModule } from './modules/favorites-notifications-batch/favorites-notifications-batch.module';
 import { SecurityHeadersMiddleware } from './common/middleware/security-headers.middleware';
 import { RequestSizeLimitMiddleware } from './common/middleware/request-size-limit.middleware';
 import { QueryDepthLimitMiddleware } from './common/middleware/query-depth-limit.middleware';
@@ -37,7 +39,6 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { redisStore } from 'cache-manager-redis-yet';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { StorageModule } from './modules/storage/storage.module';
-import { DocumentModule } from './modules/documents/document.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { DeveloperModule } from './modules/developer/developer.module';
@@ -61,6 +62,7 @@ import { ReferralModule } from './modules/referral/referral.module';
 import { InquiriesModule } from './modules/inquiries/inquiries.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { DocumentsModule } from './modules/documents/documents.module';
+import { FinancialReportingModule } from './modules/financial-reporting/financial-reporting.module';
 import { LockModule } from './common/lock';
 import { IdempotencyModule } from './common/idempotency';
 import { ResilienceModule } from './common/resilience';
@@ -69,16 +71,24 @@ import { TransactionModule } from './modules/transactions/transaction.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { ApiVersionModule } from './common/api-versioning/api-version.module';
 import { ResponseTimeInterceptor } from './common/interceptors/response-time.interceptor';
+import { MetricsInterceptor } from './common/metrics.interceptor';
 import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
+import { DatabaseTimeoutInterceptor } from './common/database.interceptor';
 import { DeprecationInterceptor } from './common/interceptors/deprecation.interceptor';
 import { ReadReplicaInterceptor } from './common/interceptors/read-replica.interceptor';
 import { FieldFilteringInterceptor } from './common/interceptors/field-filtering.interceptor';
+import { ContentNegotiationInterceptor } from './common/interceptors/content-negotiation.interceptor';
+import { DatabaseBackpressureService } from './database/database-backpressure.service';
+import { DatabaseBackpressureInterceptor } from './database/database-backpressure.interceptor';
 import { createDatabaseConnectionOptions } from './database/database-config';
 import { FavoritesModule } from './modules/favorites/favorites.module';
 import { FeatureFlagsModule } from './modules/feature-flags/feature-flags.module';
 import { CertificatePinningModule } from './common/security/certificate-pinning.module';
 import { OpenApiDocumentRegistryModule } from './common/validation/openapi-document-registry.module';
 import { RbacModule } from './common/rbac/rbac.module';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { join } from 'path';
 
 const appLogger = new Logger('AppModule');
 
@@ -93,6 +103,17 @@ const appLogger = new Logger('AppModule');
       isGlobal: true,
       envFilePath: [`.env.${process.env.NODE_ENV || 'development'}`, '.env'],
       validate: validateEnvironment,
+    }),
+    // Parallel, read-only GraphQL surface (#2050): lets clients request
+    // only the fields they render instead of the full REST response
+    // shape, which the properties list/detail REST endpoints always
+    // eager-load (images, amenities, owner).
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
+      sortSchema: true,
+      playground: process.env.NODE_ENV !== 'production',
+      introspection: process.env.NODE_ENV !== 'production',
     }),
     LoggerModule,
     LockModule,
@@ -250,11 +271,11 @@ const appLogger = new Logger('AppModule');
       : []),
     PaymentModule,
     NotificationsModule,
+    BatchModule,
     ProfileModule,
     SecurityModule,
     I18nModule,
     StorageModule,
-    DocumentModule,
     ReviewsModule,
     FeedbackModule,
     DeveloperModule,
@@ -270,6 +291,8 @@ const appLogger = new Logger('AppModule');
     InquiriesModule,
     AnalyticsModule,
     DocumentsModule,
+    FinancialReportingModule,
+    FavoritesNotificationsBatchModule,
     require('./modules/database-performance/database-performance.module')
       .DatabasePerformanceModule,
     TransactionModule,
@@ -299,13 +322,31 @@ const appLogger = new Logger('AppModule');
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
     },
+    DatabaseBackpressureService,
+    // Registered first so it formats the response after all other mapping.
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: ContentNegotiationInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: DatabaseBackpressureInterceptor,
+    },
     {
       provide: APP_INTERCEPTOR,
       useClass: ResponseTimeInterceptor,
     },
     {
       provide: APP_INTERCEPTOR,
+      useClass: MetricsInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
       useClass: TimeoutInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: DatabaseTimeoutInterceptor,
     },
     {
       provide: APP_INTERCEPTOR,

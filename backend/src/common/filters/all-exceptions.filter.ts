@@ -14,6 +14,7 @@ import { BaseAppError } from '../errors/base.error';
 import { ErrorCode } from '../errors/error-codes';
 import { RateLimitError } from '../errors/domain-errors';
 import { ErrorResponseDto } from '../dto/error-response.dto';
+import { sanitizeForResponse } from '../utils/escape-html';
 
 /** Express Request extended with fields added by NestJS/Passport middleware. */
 interface AuthenticatedRequest extends Request {
@@ -99,6 +100,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const path = request.url;
     const timestamp = new Date().toISOString();
 
+    // Exception messages, validation details and echoed request metadata can
+    // all originate from the caller. Escape them here so every error branch
+    // returns the same safe envelope (#2190).
     const envelope = (
       status: number,
       code: ErrorCode | string,
@@ -106,12 +110,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
       details?: unknown,
     ): ErrorResponseDto => ({
       error: {
-        code: code as ErrorCode,
-        message,
-        ...(details !== undefined ? { details } : {}),
+        code: sanitizeForResponse(code) as ErrorCode,
+        message: sanitizeForResponse(message),
+        ...(details !== undefined
+          ? { details: sanitizeForResponse(details) }
+          : {}),
         timestamp,
-        requestId,
-        path,
+        requestId: sanitizeForResponse(requestId),
+        path: sanitizeForResponse(path),
       },
     });
 
@@ -154,9 +160,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
         };
       }
 
-      // Handle validation errors from ValidationPipe
+      // Handle validation errors from ValidationPipe. The global
+      // ValidationPipe is configured with errorHttpStatusCode:
+      // UNPROCESSABLE_ENTITY (#2062, main.ts), so this must match 422
+      // as well as 400, the pre-#2062 status, otherwise every
+      // validation error from ValidationPipe falls through to the
+      // generic branch below and gets mislabeled with a code derived
+      // from 422's generic mapping (BUSINESS_RULE_VIOLATION) instead of
+      // VALIDATION_FAILED.
       if (
-        status === (HttpStatus.BAD_REQUEST as number) &&
+        (status === (HttpStatus.BAD_REQUEST as number) ||
+          status === (HttpStatus.UNPROCESSABLE_ENTITY as number)) &&
         typeof exceptionResponse === 'object'
       ) {
         const res = exceptionResponse as ValidationExceptionResponse;

@@ -1,12 +1,23 @@
-import { Injectable, Logger, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Role, SystemRole } from './entities/role.entity';
 import {
   Permission,
   PermissionAction,
   PermissionResource,
 } from './entities/permission.entity';
+import { CreateRoleDto } from './dto/create-role.dto';
+import { UpdateRoleDto } from './dto/update-role.dto';
+import { CreatePermissionDto } from './dto/create-permission.dto';
+import { UpdatePermissionDto } from './dto/update-permission.dto';
 
 export interface PermissionCheck {
   resource: PermissionResource;
@@ -223,5 +234,167 @@ export class RbacService {
    */
   async findAllPermissions(): Promise<Permission[]> {
     return this.permissionRepository.find();
+  }
+
+  /**
+   * Create a custom (non-system) role.
+   */
+  async createRole(dto: CreateRoleDto): Promise<Role> {
+    const existing = await this.roleRepository.findOne({
+      where: { name: dto.name },
+    });
+    if (existing) {
+      throw new ConflictException(`Role "${dto.name}" already exists`);
+    }
+
+    const role = this.roleRepository.create({
+      name: dto.name,
+      description: dto.description ?? null,
+      permissions: [],
+    });
+
+    return this.roleRepository.save(role);
+  }
+
+  /**
+   * Update a role's name/description and/or replace its permission set.
+   */
+  async updateRole(id: string, dto: UpdateRoleDto): Promise<Role> {
+    const role = await this.roleRepository.findOne({
+      where: { id },
+      relations: ['permissions'],
+    });
+    if (!role) {
+      throw new NotFoundException('Role not found');
+    }
+
+    if (dto.name !== undefined && dto.name !== role.name) {
+      const existing = await this.roleRepository.findOne({
+        where: { name: dto.name },
+      });
+      if (existing && existing.id !== id) {
+        throw new ConflictException(`Role "${dto.name}" already exists`);
+      }
+      role.name = dto.name;
+    }
+
+    if (dto.description !== undefined) {
+      role.description = dto.description;
+    }
+
+    if (dto.permissionIds !== undefined) {
+      role.permissions = await this.resolvePermissions(dto.permissionIds);
+    }
+
+    return this.roleRepository.save(role);
+  }
+
+  /**
+   * Delete a custom role. System roles are protected from deletion.
+   */
+  async deleteRole(id: string): Promise<void> {
+    const role = await this.roleRepository.findOne({ where: { id } });
+    if (!role) {
+      throw new NotFoundException('Role not found');
+    }
+    if (role.systemRole) {
+      throw new BadRequestException('System roles cannot be deleted');
+    }
+    await this.roleRepository.remove(role);
+  }
+
+  /**
+   * Create a permission.
+   */
+  async createPermission(dto: CreatePermissionDto): Promise<Permission> {
+    const existing = await this.permissionRepository.findOne({
+      where: { resource: dto.resource, action: dto.action },
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Permission for ${dto.action}:${dto.resource} already exists`,
+      );
+    }
+
+    const permission = this.permissionRepository.create({
+      name: dto.name,
+      description: dto.description ?? null,
+      resource: dto.resource,
+      action: dto.action,
+    });
+
+    return this.permissionRepository.save(permission);
+  }
+
+  /**
+   * Update a permission.
+   */
+  async updatePermission(
+    id: string,
+    dto: UpdatePermissionDto,
+  ): Promise<Permission> {
+    const permission = await this.permissionRepository.findOne({
+      where: { id },
+    });
+    if (!permission) {
+      throw new NotFoundException('Permission not found');
+    }
+
+    const resource = dto.resource ?? permission.resource;
+    const action = dto.action ?? permission.action;
+
+    if (
+      resource !== permission.resource ||
+      action !== permission.action
+    ) {
+      const existing = await this.permissionRepository.findOne({
+        where: { resource, action },
+      });
+      if (existing && existing.id !== id) {
+        throw new ConflictException(
+          `Permission for ${action}:${resource} already exists`,
+        );
+      }
+    }
+
+    if (dto.name !== undefined) {
+      permission.name = dto.name;
+    }
+    if (dto.description !== undefined) {
+      permission.description = dto.description;
+    }
+    permission.resource = resource;
+    permission.action = action;
+
+    return this.permissionRepository.save(permission);
+  }
+
+  /**
+   * Delete a permission.
+   */
+  async deletePermission(id: string): Promise<void> {
+    const permission = await this.permissionRepository.findOne({
+      where: { id },
+    });
+    if (!permission) {
+      throw new NotFoundException('Permission not found');
+    }
+    await this.permissionRepository.remove(permission);
+  }
+
+  /**
+   * Resolve a list of permission ids, rejecting any unknown ids.
+   */
+  private async resolvePermissions(ids: string[]): Promise<Permission[]> {
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length === 0) return [];
+
+    const permissions = await this.permissionRepository.find({
+      where: { id: In(uniqueIds) },
+    });
+    if (permissions.length !== uniqueIds.length) {
+      throw new BadRequestException('One or more permission IDs are invalid');
+    }
+    return permissions;
   }
 }

@@ -11,12 +11,14 @@ import RateLimitNotifier from '@/components/error/RateLimitNotifier';
 import { ErrorProvider } from '@/components/error/ErrorProvider';
 import { ModalProvider } from '@/contexts/ModalContext';
 import { ToastProvider } from '@/components/ui/toast';
+import { ToastContainer } from '@/components/notifications/Toast';
 import { RouteAnnouncer } from '@/components/accessibility/RouteAnnouncer';
 import { WebVitalsReporter } from '@/components/web-vitals/WebVitalsReporter';
 import { OrientationHandler } from '@/components/orientation/OrientationHandler';
-import { HtmlAttributesSync } from '@/components/i18n/HtmlAttributesSync';
+import { I18nProvider } from '@/components/i18n/I18nProvider';
 import NetworkIndicator from '@/components/shared/NetworkIndicator';
 import ThemeManager from '@/components/ThemeManager';
+import { MobileBottomNav } from '@/components/navigation/MobileBottomNav';
 
 // Components above are imported from their own modules rather than through
 // barrel files (`@/components/modals`, `@/components/offline`, ...) so the
@@ -42,6 +44,10 @@ const ModalManager = dynamic(
   () => import('@/components/modals/ModalManager').then((m) => m.ModalManager),
   { ssr: false },
 );
+const RealtimeBridge = dynamic(
+  () => import('@/components/realtime/RealtimeBridge'),
+  { ssr: false },
+);
 const OfflineIndicator = dynamic(
   () =>
     import('@/components/offline/OfflineIndicator').then(
@@ -59,10 +65,26 @@ export function RootLayoutClient({
 }) {
   return (
     <InitialAuthProvider value={authHint}>
+      <I18nProvider>
+        <QueryProvider>
+          <ModalProvider>
+            <ErrorProvider>
+              <StoreHydrator />
+              <ThemeManager />
+              <ErrorMonitoringProvider />
+              <WebVitalsReporter />
+              <PwaController />
+              <OrientationHandler />
+              <NetworkIndicator />
+              <NetworkStatusBanner />
+              <ConnectionStatusBanner />
+              <RateLimitNotifier />
+              <RouteAnnouncer />
       <QueryProvider>
         <ModalProvider>
           <ErrorProvider>
             <StoreHydrator />
+            <RealtimeBridge />
             <ThemeManager />
             <HtmlAttributesSync />
             <ErrorMonitoringProvider />
@@ -75,12 +97,21 @@ export function RootLayoutClient({
             <RateLimitNotifier />
             <RouteAnnouncer />
 
-            {/* Page content - individual pages provide their own #main-content landmark */}
-            {children}
+              {/* Page content - individual pages provide their own #main-content landmark */}
+              {children}
+              <MobileBottomNav />
 
+              <ModalManager />
+              <OfflineIndicator />
+              <ToastProvider />
+            </ErrorProvider>
+          </ModalProvider>
+        </QueryProvider>
+      </I18nProvider>
             <ModalManager />
             <OfflineIndicator />
             <ToastProvider />
+            <ToastContainer position="top-right" />
           </ErrorProvider>
         </ModalProvider>
       </QueryProvider>

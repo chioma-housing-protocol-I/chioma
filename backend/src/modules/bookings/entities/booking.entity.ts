@@ -24,6 +24,7 @@ export enum BookingPaymentMethod {
 }
 
 @Entity('bookings')
+@Index('IDX_bookings_guest_id_status', ['guestId', 'status'])
 export class Booking {
   @PrimaryGeneratedColumn('uuid')
   id: string;

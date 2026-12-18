@@ -31,6 +31,8 @@ import { OAuth2ClientService } from './oauth/oauth2-client.service';
 import { OAuth2Controller } from './oauth/oauth2.controller';
 import { OAuthAccount } from './oauth/entities/oauth-account.entity';
 import { OAuthState } from './oauth/entities/oauth-state.entity';
+import { RbacService } from './rbac/rbac.service';
+import { PermissionsGuard } from './guards/permissions.guard';
 
 @Module({
   imports: [
@@ -86,6 +88,8 @@ import { OAuthState } from './oauth/entities/oauth-state.entity';
     JwtStrategy,
     RefreshTokenStrategy,
     SessionCleanupService,
+    RbacService,
+    PermissionsGuard,
   ],
   exports: [
     AuthService,
@@ -94,6 +98,8 @@ import { OAuthState } from './oauth/entities/oauth-state.entity';
     MfaService,
     PasswordPolicyService,
     LoginActivityService,
+    RbacService,
+    PermissionsGuard,
     JwtModule,
     PassportModule,
   ],
