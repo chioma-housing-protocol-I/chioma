@@ -833,6 +833,34 @@ export class UsersService {
     return { message: 'User restored successfully' };
   }
 
+  async updateUserRole(
+    userId: string,
+    role: UserRole,
+    adminId: string,
+  ): Promise<AdminUserView> {
+    const user = await this.findById(userId);
+    const previousRole = user.role;
+
+    await this.userRepository.update(userId, { role });
+
+    await this.auditService.log({
+      action: AuditAction.PERMISSION_CHANGE,
+      entityType: 'User',
+      entityId: userId,
+      performedBy: adminId,
+      status: AuditStatus.SUCCESS,
+      level: AuditLevel.SECURITY,
+      oldValues: { role: previousRole },
+      newValues: { role },
+    });
+
+    this.logger.log(
+      `Role updated by admin ${adminId}: ${user.email} (${previousRole} -> ${role})`,
+    );
+
+    return this.toAdminUserView({ ...user, role });
+  }
+
   private toAdminUserView(user: User): AdminUserView {
     return {
       id: user.id,
