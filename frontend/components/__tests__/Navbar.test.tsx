@@ -235,4 +235,25 @@ describe('Navbar', () => {
       screen.queryByLabelText('Mobile navigation'),
     ).not.toBeInTheDocument();
   });
+
+  it('closes the mobile menu when the backdrop is tapped or Escape is pressed', () => {
+    setSignedOut();
+    render(<Navbar />);
+
+    fireEvent.click(screen.getByLabelText('Toggle menu'));
+    expect(screen.getByLabelText('Mobile navigation')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('mobile-menu-backdrop'));
+    expect(
+      screen.queryByLabelText('Mobile navigation'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Toggle menu'));
+    expect(screen.getByLabelText('Mobile navigation')).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(
+      screen.queryByLabelText('Mobile navigation'),
+    ).not.toBeInTheDocument();
+  });
 });
