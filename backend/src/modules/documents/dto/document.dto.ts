@@ -1,73 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsBoolean,
   IsEnum,
   IsNotEmpty,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-} from 'class-validator';
-import { DocumentStatus } from '../document.entity';
-
-export class UploadDocumentContentDto {
-  @ApiProperty({ description: 'Storage key of the uploaded file' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(512)
-  storageKey: string;
-
-  @ApiProperty({ description: 'SHA-256 checksum (hex) of the file content' })
-  @Matches(/^[a-f0-9]{64}$/i)
-  checksum: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(128)
-  mimeType?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  changeNote?: string;
-
-  @ApiPropertyOptional({
-    description:
-      'Required to replace content of a signed document; clears existing signature so it must be re-signed',
-  })
-  @IsOptional()
-  @IsBoolean()
-  requireResign?: boolean;
-}
-
-export class CreateDocumentDto extends UploadDocumentContentDto {
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
-  name: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  description?: string;
-}
-
-export class UpdateDocumentDto {
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  name?: string;
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsEnum,
   IsNumber,
-  Min,
+  IsOptional,
+  IsString,
   MaxLength,
+  Min,
 } from 'class-validator';
+import { DocumentStatus, DocumentType } from '../document.entity';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 export class CreateDocumentDto {
@@ -76,19 +17,19 @@ export class CreateDocumentDto {
   @MaxLength(255)
   name: string;
 
-  @ApiProperty({
-    example: 'LEASE',
-    enum: ['LEASE', 'INSPECTION', 'RECEIPT', 'CONTRACT', 'OTHER'],
-  })
-  @IsEnum(['LEASE', 'INSPECTION', 'RECEIPT', 'CONTRACT', 'OTHER'])
+  @ApiProperty({ enum: DocumentType, example: DocumentType.LEASE })
+  @IsEnum(DocumentType)
   type: string;
 
   @ApiProperty({ example: 'lease' })
   @IsString()
+  @MaxLength(50)
   category: string;
 
   @ApiProperty({ example: 'docs/user/filename' })
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(512)
   fileKey: string;
 
   @ApiProperty({ example: 1024000 })
@@ -98,6 +39,7 @@ export class CreateDocumentDto {
 
   @ApiProperty({ example: 'application/pdf' })
   @IsString()
+  @MaxLength(128)
   fileType: string;
 
   @ApiPropertyOptional({ example: 'uuid-of-property' })
@@ -125,11 +67,11 @@ export class UpdateDocumentDto {
   name?: string;
 
   @ApiPropertyOptional({
-    example: 'ARCHIVED',
-    enum: ['ACTIVE', 'ARCHIVED', 'EXPIRED'],
+    enum: DocumentStatus,
+    example: DocumentStatus.ARCHIVED,
   })
   @IsOptional()
-  @IsEnum(['ACTIVE', 'ARCHIVED', 'EXPIRED'])
+  @IsEnum(DocumentStatus)
   status?: string;
 
   @ApiPropertyOptional({ example: 'Updated description' })
@@ -189,35 +131,31 @@ export class SignatureVerificationDto {
 }
 
 export class DocumentFilterDto extends PaginationQueryDto {
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  status?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  type?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  description?: string;
-
   @ApiPropertyOptional({ enum: DocumentStatus })
   @IsOptional()
   @IsEnum(DocumentStatus)
-  status?: DocumentStatus;
+  status?: string;
+
+  @ApiPropertyOptional({ enum: DocumentType })
+  @IsOptional()
+  @IsEnum(DocumentType)
+  type?: string;
+
+  @ApiPropertyOptional({ example: 'lease' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
   category?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: 'uuid-of-property' })
   @IsOptional()
   @IsString()
   propertyId?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: 'agreement' })
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   search?: string;
 }
 
@@ -228,10 +166,10 @@ export class DocumentResponseDto {
   @ApiProperty()
   name: string;
 
-  @ApiProperty()
+  @ApiProperty({ enum: DocumentType })
   type: string;
 
-  @ApiProperty()
+  @ApiProperty({ enum: DocumentStatus })
   status: string;
 
   @ApiProperty()

@@ -39,7 +39,6 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { redisStore } from 'cache-manager-redis-yet';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { StorageModule } from './modules/storage/storage.module';
-import { DocumentModule } from './modules/documents/document.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { DeveloperModule } from './modules/developer/developer.module';
@@ -63,6 +62,7 @@ import { ReferralModule } from './modules/referral/referral.module';
 import { InquiriesModule } from './modules/inquiries/inquiries.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { DocumentsModule } from './modules/documents/documents.module';
+import { FinancialReportingModule } from './modules/financial-reporting/financial-reporting.module';
 import { LockModule } from './common/lock';
 import { IdempotencyModule } from './common/idempotency';
 import { ResilienceModule } from './common/resilience';
@@ -275,7 +275,6 @@ const appLogger = new Logger('AppModule');
     SecurityModule,
     I18nModule,
     StorageModule,
-    DocumentModule,
     ReviewsModule,
     FeedbackModule,
     DeveloperModule,
@@ -291,6 +290,7 @@ const appLogger = new Logger('AppModule');
     InquiriesModule,
     AnalyticsModule,
     DocumentsModule,
+    FinancialReportingModule,
     FavoritesNotificationsBatchModule,
     require('./modules/database-performance/database-performance.module')
       .DatabasePerformanceModule,

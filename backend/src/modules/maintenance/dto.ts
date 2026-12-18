@@ -96,6 +96,8 @@ export class PayMaintenanceCostDto {
   @IsUUID()
   @IsOptional()
   agreementId?: string;
+}
+
 export class QueryMaintenanceDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Filter by property UUID' })
   @IsOptional()

@@ -1,58 +1,35 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { DocumentService } from './document.service';
+import { Document } from './document.entity';
 import {
   CreateDocumentDto,
-  UpdateDocumentDto,
-  UploadDocumentContentDto,
-} from './dto/document.dto';
-
-@ApiTags('Documents')
-@Controller('documents')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth('JWT-auth')
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Delete,
-  Body,
-  Param,
-  Query,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiQuery,
-} from '@nestjs/swagger';
-import { DocumentService } from './document.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import {
-  CreateDocumentDto,
-  UpdateDocumentDto,
+  DocumentFilterDto,
+  DocumentResponseDto,
   ShareDocumentDto,
   SignDocumentDto,
   SignatureVerificationDto,
-  DocumentFilterDto,
-  DocumentResponseDto,
+  UpdateDocumentDto,
 } from './dto/document.dto';
-import { Document } from './document.entity';
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
 
 @ApiTags('Documents')
@@ -63,56 +40,6 @@ export class DocumentController {
   constructor(private readonly documentService: DocumentService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create a document (version 1)' })
-  create(@Body() dto: CreateDocumentDto, @CurrentUser() user: User) {
-    return this.documentService.create(dto, user.id);
-  }
-
-  @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
-    return this.documentService.findOne(id, user.id);
-  }
-
-  @Patch(':id')
-  @ApiOperation({ summary: 'Update document metadata only' })
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateDocumentDto,
-    @CurrentUser() user: User,
-  ) {
-    return this.documentService.update(id, dto, user.id);
-  }
-
-  @Post(':id/content')
-  @ApiOperation({ summary: 'Upload new content, creating a new version' })
-  uploadContent(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UploadDocumentContentDto,
-    @CurrentUser() user: User,
-  ) {
-    return this.documentService.uploadContent(id, dto, user.id);
-  }
-
-  @Get(':id/versions')
-  @ApiOperation({ summary: 'List document version history' })
-  listVersions(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-  ) {
-    return this.documentService.listVersions(id, user.id);
-  }
-
-  @Post(':id/sign')
-  sign(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
-    return this.documentService.sign(id, user.id);
-  }
-
-  @Get(':id/signatures/verify')
-  verifySignatures(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-  ) {
-    return this.documentService.verifySignatures(id, user.id);
   @ApiOperation({ summary: 'Create a document record' })
   @ApiResponse({
     status: 201,
@@ -121,9 +48,9 @@ export class DocumentController {
   })
   async create(
     @Body() dto: CreateDocumentDto,
-    @Req() req: { user: { id: string } },
-  ) {
-    const doc = await this.documentService.create(dto, req.user.id);
+    @CurrentUser() user: User,
+  ): Promise<DocumentResponseDto> {
+    const doc = await this.documentService.create(dto, user.id);
     return this.toResponse(doc);
   }
 
@@ -138,25 +65,28 @@ export class DocumentController {
   async findAll(
     @Query() filters: DocumentFilterDto,
     @Query('role') role: string | undefined,
-    @Req() req: { user: { id: string } },
+    @CurrentUser() user: User,
   ) {
     if (role === 'shared') {
       const result = await this.documentService.findSharedWithUser(
-        req.user.id,
+        user.id,
         filters.page,
         filters.limit,
       );
       return { ...result, data: result.data.map((d) => this.toResponse(d)) };
     }
-    const result = await this.documentService.findAll(req.user.id, filters);
+    const result = await this.documentService.findAll(user.id, filters);
     return { ...result, data: result.data.map((d) => this.toResponse(d)) };
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a single document' })
   @ApiResponse({ status: 200, type: DocumentResponseDto })
-  async findOne(@Param('id') id: string, @Req() req: { user: { id: string } }) {
-    const doc = await this.documentService.findOne(id, req.user.id);
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+  ): Promise<DocumentResponseDto> {
+    const doc = await this.documentService.findOne(id, user.id);
     return this.toResponse(doc);
   }
 
@@ -166,17 +96,20 @@ export class DocumentController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateDocumentDto,
-    @Req() req: { user: { id: string } },
-  ) {
-    const doc = await this.documentService.update(id, dto, req.user.id);
+    @CurrentUser() user: User,
+  ): Promise<DocumentResponseDto> {
+    const doc = await this.documentService.update(id, dto, user.id);
     return this.toResponse(doc);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a document' })
   @ApiResponse({ status: 200, description: 'Document deleted' })
-  async remove(@Param('id') id: string, @Req() req: { user: { id: string } }) {
-    await this.documentService.remove(id, req.user.id);
+  async remove(
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+  ): Promise<{ success: true }> {
+    await this.documentService.remove(id, user.id);
     return { success: true };
   }
 
@@ -186,9 +119,9 @@ export class DocumentController {
   async share(
     @Param('id') id: string,
     @Body() dto: ShareDocumentDto,
-    @Req() req: { user: { id: string } },
-  ) {
-    const doc = await this.documentService.share(id, dto.tenantId, req.user.id);
+    @CurrentUser() user: User,
+  ): Promise<DocumentResponseDto> {
+    const doc = await this.documentService.share(id, dto.tenantId, user.id);
     return this.toResponse(doc);
   }
 
@@ -200,13 +133,9 @@ export class DocumentController {
   async sign(
     @Param('id') id: string,
     @Body() dto: SignDocumentDto,
-    @Req() req: { user: { id: string } },
-  ) {
-    const doc = await this.documentService.sign(
-      id,
-      req.user.id,
-      dto.signatureData,
-    );
+    @CurrentUser() user: User,
+  ): Promise<DocumentResponseDto> {
+    const doc = await this.documentService.sign(id, user.id, dto.signatureData);
     return this.toResponse(doc);
   }
 
@@ -217,22 +146,12 @@ export class DocumentController {
   @ApiResponse({ status: 200, type: SignatureVerificationDto })
   async verifySignatures(
     @Param('id') id: string,
-    @Req() req: { user: { id: string } },
-  ) {
-    return this.documentService.verifySignatures(id, req.user.id);
+    @CurrentUser() user: User,
+  ): Promise<SignatureVerificationDto> {
+    return this.documentService.verifySignatures(id, user.id);
   }
 
-  @Get(':id/download')
-  @ApiOperation({ summary: 'Get document download URL' })
-  @ApiResponse({ status: 200, description: 'Download URL' })
-  async getDownloadUrl(
-    @Param('id') id: string,
-    @Req() req: { user: { id: string } },
-  ) {
-    const doc = await this.documentService.findOne(id, req.user.id);
-    return { url: this.getFileUrl(doc.fileKey), key: doc.fileKey };
-  }
-
+  /** Expose who signed and when, but never the raw signature payloads. */
   private toResponse(doc: Document): DocumentResponseDto {
     return {
       id: doc.id,
@@ -248,7 +167,6 @@ export class DocumentController {
       ownerId: doc.ownerId,
       description: doc.description,
       sharedWith: doc.sharedWith,
-      // Expose who signed and when, but never the raw signature payloads.
       signatures:
         doc.signatures?.map(({ signerId, signedAt }) => ({
           signerId,
@@ -257,12 +175,5 @@ export class DocumentController {
       createdAt: doc.createdAt.toISOString(),
       updatedAt: doc.updatedAt.toISOString(),
     };
-  }
-
-  private getFileUrl(key: string): string {
-    const base =
-      process.env.CDN_BASE_URL ||
-      `https://${process.env.AWS_S3_BUCKET}.s3.${process.env.AWS_REGION || 'us-east-1'}.amazonaws.com`;
-    return `${base}/${key}`;
   }
 }
