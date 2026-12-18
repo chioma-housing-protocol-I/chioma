@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FaSearch, FaBars, FaTimes, FaHome } from 'react-icons/fa';
 import { NotificationBell } from '@/components/notifications';
 import Link from 'next/link';
@@ -18,6 +18,18 @@ export default function AdminTopbar({ pageTitle }: { pageTitle: string }) {
   const { user } = useAuth();
   const navItems = getAdminNavItems(user?.role);
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+
+  useEffect(() => {
+    if (!mobileOpen && !searchOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen, searchOpen]);
 
   return (
     <>
@@ -96,8 +108,10 @@ export default function AdminTopbar({ pageTitle }: { pageTitle: string }) {
               className="w-full outline-none bg-transparent text-white text-sm placeholder:text-blue-300/30"
             />
             <button
+              type="button"
               onClick={() => setSearchOpen(false)}
-              className="text-blue-200 hover:text-white transition-colors"
+              aria-label="Close search"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-blue-200 hover:bg-white/10 hover:text-white transition-colors touch-manipulation"
             >
               <FaTimes />
             </button>
@@ -131,8 +145,10 @@ export default function AdminTopbar({ pageTitle }: { pageTitle: string }) {
                 textClassName="text-xl font-bold bg-gradient-to-r from-blue-300 to-indigo-300 bg-clip-text text-transparent"
               />
               <button
+                type="button"
                 onClick={() => setMobileOpen(false)}
-                className="text-blue-200 hover:text-white transition-colors"
+                aria-label="Close menu"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center -me-2 rounded-lg text-blue-200 hover:bg-white/10 hover:text-white transition-colors touch-manipulation"
               >
                 <FaTimes size={20} />
               </button>
@@ -147,7 +163,8 @@ export default function AdminTopbar({ pageTitle }: { pageTitle: string }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex items-center gap-3 min-h-[44px] px-4 py-3 rounded-xl transition-all duration-200 touch-manipulation
                       ${
                         isActive
                           ? 'bg-white/10 text-white font-semibold border border-white/10 shadow-lg'

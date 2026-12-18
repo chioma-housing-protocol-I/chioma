@@ -18,6 +18,7 @@ import { OrientationHandler } from '@/components/orientation/OrientationHandler'
 import { I18nProvider } from '@/components/i18n/I18nProvider';
 import NetworkIndicator from '@/components/shared/NetworkIndicator';
 import ThemeManager from '@/components/ThemeManager';
+import { MobileBottomNav } from '@/components/navigation/MobileBottomNav';
 
 // Components above are imported from their own modules rather than through
 // barrel files (`@/components/modals`, `@/components/offline`, ...) so the
@@ -98,6 +99,7 @@ export function RootLayoutClient({
 
               {/* Page content - individual pages provide their own #main-content landmark */}
               {children}
+              <MobileBottomNav />
 
               <ModalManager />
               <OfflineIndicator />
