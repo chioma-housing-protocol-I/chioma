@@ -27,6 +27,47 @@ export default [
       'react-hooks/preserve-manual-memoization': 'warn',
       '@typescript-eslint/no-explicit-any': 'error',
       'no-console': 'error',
+      // Not part of eslint-config-next's default jsx-a11y set (#2047):
+      // every form input needs a <label> or an accessible name via
+      // aria-label/aria-labelledby, so a screen-reader user always hears
+      // what a field is for.
+      'jsx-a11y/label-has-associated-control': 'error',
+    },
+  },
+  {
+    // Shared UI primitives (#2192): every interactive control — notably
+    // icon-only buttons — must expose an accessible name via visible text,
+    // aria-label or aria-labelledby so screen readers can announce it.
+    files: ['components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'jsx-a11y/control-has-associated-label': [
+        'error',
+        {
+          labelAttributes: ['aria-label', 'aria-labelledby'],
+          depth: 3,
+          ignoreElements: [
+            'audio',
+            'canvas',
+            'embed',
+            'input',
+            'textarea',
+            'tr',
+            'video',
+          ],
+          ignoreRoles: [
+            'grid',
+            'listbox',
+            'menu',
+            'menubar',
+            'radiogroup',
+            'row',
+            'tablist',
+            'toolbar',
+            'tree',
+            'treegrid',
+          ],
+        },
+      ],
     },
   },
   {

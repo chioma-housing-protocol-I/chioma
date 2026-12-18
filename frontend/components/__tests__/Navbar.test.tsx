@@ -54,6 +54,13 @@ const logoutMock = vi.fn().mockResolvedValue(undefined);
 const useAuthMock = vi.fn();
 vi.mock('@/store/authStore', () => ({
   useAuth: () => useAuthMock(),
+  // Consumed by the LanguageSwitcher rendered inside the Navbar.
+  useAuthStore: (
+    selector: (state: {
+      isAuthenticated: boolean;
+      updatePreferences: () => void;
+    }) => unknown,
+  ) => selector({ isAuthenticated: false, updatePreferences: vi.fn() }),
 }));
 
 const useAuthDisplayMock = vi.fn();
@@ -152,7 +159,9 @@ describe('Navbar', () => {
     render(<Navbar />);
 
     fireEvent.click(screen.getByLabelText('Toggle menu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Switch to dark mode' }),
+    );
 
     expect(useUIStore.getState().theme).toBe('dark');
     expect(

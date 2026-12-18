@@ -4,7 +4,7 @@ import ImageGallery from '@/components/properties/ImageGallery';
 import { MapPin, User, ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/landing/Footer';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { Breadcrumb } from '@/components/common/Breadcrumb';
 import AmenitiesList, {
   type Amenity,
 } from '@/components/properties/AmenitiesList';
@@ -318,10 +318,23 @@ export default async function PropertyDetailsPage({
   return (
     <>
       <Navbar theme="dark" />
-      <main className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 pb-20">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 pb-20"
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
           {/* Breadcrumbs */}
-          <Breadcrumbs className="mb-8" />
+          <Breadcrumb
+            backHref="/properties"
+            backLabel="Back to properties"
+            homeHref="/"
+            homeLabel="Home"
+            customLabels={{
+              [id]: property.title,
+            }}
+            className="mb-8"
+          />
 
           {/* Header section with title, location, gallery */}
           <div className="mb-8">
@@ -343,7 +356,7 @@ export default async function PropertyDetailsPage({
               {/* Units Status */}
               <div className="backdrop-blur-xl bg-blue-500/10 border border-blue-400/30 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
                 <div>
-                  <h3 className="text-xl font-bold text-white">Rental Units</h3>
+                  <h2 className="text-xl font-bold text-white">Rental Units</h2>
                   <p className="text-blue-200/70 mt-1">
                     Smart Contract execution enabled for transparent leasing.
                   </p>
@@ -372,9 +385,9 @@ export default async function PropertyDetailsPage({
 
               {/* Description */}
               <div>
-                <h3 className="text-2xl font-bold text-white mb-4">
+                <h2 className="text-2xl font-bold text-white mb-4">
                   About this property
-                </h3>
+                </h2>
                 <p className="text-blue-200/80 leading-relaxed text-lg">
                   {property.description}
                 </p>
@@ -401,9 +414,9 @@ export default async function PropertyDetailsPage({
                   )}
                 </div>
                 <div>
-                  <h4 className="text-xl font-bold text-white mb-1">
+                  <h2 className="text-xl font-bold text-white mb-1">
                     Managed by {property.owner.name}
-                  </h4>
+                  </h2>
                   <div className="flex items-center text-sm font-medium text-emerald-300 bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 rounded-full w-fit">
                     <ShieldCheck className="w-4 h-4 mr-1.5" />
                     {property.owner.contactInfo || 'Verified Source'}

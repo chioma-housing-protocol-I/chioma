@@ -118,9 +118,13 @@
   --color-neutral-950: #0a0a0c;
 
   /* Typography */
-  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  /* Variables are emitted by next/font/local in app/layout.tsx (#2157). */
+  --font-sans:
+    var(--font-inter), 'Inter Variable', Inter, ui-sans-serif, system-ui,
+    sans-serif;
   --font-display:
-    'Fraunces Variable', Fraunces, Georgia, 'Times New Roman', serif;
+    var(--font-fraunces), 'Fraunces Variable', Fraunces, Georgia,
+    'Times New Roman', serif;
   --font-mono: var(--font-geist-mono);
 
   /* Border Radius */
@@ -316,7 +320,7 @@ body {
 
 .skip-link {
   position: absolute;
-  left: 1rem;
+  inset-inline-start: 1rem;
   top: -100%;
   z-index: 999;
   border-radius: 0.5rem;
@@ -328,6 +332,53 @@ body {
 
 .skip-link:focus-visible {
   top: 1rem;
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   RTL (right-to-left) support — #2161
+   <html dir> is set from the active locale (see components/i18n). Flexbox,
+   grid and Tailwind's logical utilities (ms-/me-, ps-/pe-, start-/end-,
+   text-start/text-end, border-s/border-e) follow it automatically; prefer
+   them over physical left/right utilities. Use `rtl:` / `ltr:` variants for
+   anything that must differ per direction.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/* Mirror directional icons (arrows, chevrons) in RTL layouts. */
+[dir='rtl'] .rtl-flip {
+  transform: scaleX(-1);
+}
+
+/* Keep inherently left-to-right content (Stellar keys, hashes, amounts, code)
+   readable inside RTL text without reordering neighbouring characters. */
+.ltr-content {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir='rtl'] .ltr-content {
+  text-align: end;
+}
+
+/* Arabic-script letters join cursively; letter-spacing (tracking-*) breaks
+   those joins, so neutralise it for Arabic-script languages. */
+:lang(ar),
+:lang(fa),
+:lang(ur),
+:lang(ps),
+:lang(ckb),
+:lang(sd),
+:lang(ug) {
+  letter-spacing: normal !important;
+}
+
+:lang(ar) *,
+:lang(fa) *,
+:lang(ur) *,
+:lang(ps) *,
+:lang(ckb) *,
+:lang(sd) *,
+:lang(ug) * {
+  letter-spacing: normal !important;
 }
 
 /* Mobile-first UX helpers */
@@ -351,38 +402,10 @@ video {
   }
 }
 
-/* Leaflet Popup Styling */
-.property-popup .leaflet-popup-content-wrapper {
-  padding: 0;
-  border-radius: 1rem;
-  box-shadow:
-    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
-}
-
-.property-popup .leaflet-popup-content {
-  margin: 0;
-  width: auto !important;
-}
-
-.property-popup .leaflet-popup-tip {
-  background: white;
-}
-
-/* React PDF Styles */
-.react-pdf__Page {
-  max-width: 100%;
-}
-
-.react-pdf__Page__canvas {
-  max-width: 100%;
-  height: auto !important;
-}
-
-.react-pdf__Page__textContent {
-  border: 1px solid transparent;
-}
-
-.react-pdf__Page__annotations {
-  border: 1px solid transparent;
-}
+/*
+ * #2156: Feature-specific styles (Leaflet map overrides, React PDF viewer)
+ * are NOT in this render-blocking global stylesheet. They live next to the
+ * components that use them (components/properties/leaflet-overrides.css,
+ * components/documents/pdf-viewer.css) and are only fetched when those
+ * lazily-loaded components mount.
+ */
