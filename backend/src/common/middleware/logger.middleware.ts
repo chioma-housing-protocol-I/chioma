@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'crypto';
 import { HttpLog } from '../interfaces/http-log.interface';
 import { LoggerService } from '../services/logger.service';
+import { isPiiFieldKey, maskPiiValue, maskPiiInText } from '../utils/pii-mask.util';
 
 const SENSITIVE_HEADERS = ['authorization', 'cookie'];
 // Exact matches are intentional: a broad substring match would redact
@@ -50,10 +51,15 @@ export function sanitizeBody(body: unknown): unknown {
 
   const cloneObj = clone as Record<string, unknown>;
   for (const key of Object.keys(cloneObj)) {
+    const value = cloneObj[key];
     if (SENSITIVE_BODY_FIELDS.includes(key.toLowerCase())) {
       cloneObj[key] = '[REDACTED]';
-    } else if (typeof cloneObj[key] === 'object') {
-      cloneObj[key] = sanitizeBody(cloneObj[key]);
+    } else if (isPiiFieldKey(key)) {
+      cloneObj[key] = maskPiiValue(key, value);
+    } else if (typeof value === 'string') {
+      cloneObj[key] = maskPiiInText(value);
+    } else if (typeof value === 'object') {
+      cloneObj[key] = sanitizeBody(value);
     }
   }
 

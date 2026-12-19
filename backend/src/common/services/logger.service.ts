@@ -11,6 +11,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { trace } from '@opentelemetry/api';
 import { requestContext } from '../request-context/request-context';
+import { isPiiFieldKey, maskPiiValue, maskPiiInText } from '../utils/pii-mask.util';
 
 type AnyRecord = Record<string, any>;
 
@@ -108,31 +109,21 @@ function createRedactor(options: {
   const redact = (value: unknown, depth: number): unknown => {
     if (value == null) return value;
     if (depth > maxDepth) return '[Truncated]';
+    if (typeof value === 'string') return maskPiiInText(value);
     if (typeof value !== 'object') return value;
 
     if (Array.isArray(value)) {
       return value.map((v) => redact(v, depth + 1));
     }
 
-    if (depth === 0) {
-      const obj = value as AnyRecord;
-      for (const [k, v] of Object.entries(obj)) {
-        const nk = normalizeKey(k);
-        if (redactSet.has(nk)) {
-          obj[k] = placeholder;
-        } else {
-          obj[k] = redact(v, depth + 1);
-        }
-      }
-      return obj;
-    }
-
     const obj = value as AnyRecord;
-    const out: AnyRecord = {};
+    const out: AnyRecord = depth === 0 ? obj : {};
     for (const [k, v] of Object.entries(obj)) {
       const nk = normalizeKey(k);
       if (redactSet.has(nk)) {
         out[k] = placeholder;
+      } else if (isPiiFieldKey(k)) {
+        out[k] = maskPiiValue(k, v);
       } else {
         out[k] = redact(v, depth + 1);
       }
