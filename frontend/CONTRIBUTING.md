@@ -1075,6 +1075,20 @@ cd frontend
 pnpm run i18n:audit
 ```
 
+#### 6. Bundle Size Budgets
+
+The `bundle-size` job runs `pnpm run size:check` against `bundle-budgets.json`, which sets a per-route `maxKB` (hard CI failure) and `warnKB` (warning only) for first-load JS, plus a `shared-chunks` budget. The PR gets a comment with current sizes and the delta against `bundle-budgets.json#baseline`; the pipeline fails if any route exceeds its `maxKB`.
+
+**Check bundle sizes locally (after a build):**
+
+```bash
+cd frontend
+pnpm run build
+pnpm run size:check
+```
+
+If a change intentionally grows a route's bundle, update that route's budget (and, once stable, its `baseline` entry) in `bundle-budgets.json` rather than silencing the check. See [BUNDLE_ANALYZER.md](../docs/BUNDLE_ANALYZER.md) for how to profile what is contributing to a route's size.
+
 ### PR Checklist
 
 Before submitting a PR:
