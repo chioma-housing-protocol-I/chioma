@@ -66,6 +66,7 @@ import { FinancialReportingModule } from './modules/financial-reporting/financia
 import { LockModule } from './common/lock';
 import { IdempotencyModule } from './common/idempotency';
 import { ResilienceModule } from './common/resilience';
+import { ConcurrencyModule } from './common/concurrency';
 import { FraudModule } from './modules/fraud/fraud.module';
 import { TransactionModule } from './modules/transactions/transaction.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
@@ -119,6 +120,7 @@ const appLogger = new Logger('AppModule');
     LockModule,
     IdempotencyModule,
     ResilienceModule,
+    ConcurrencyModule,
     RbacModule,
     CertificatePinningModule,
     OpenApiDocumentRegistryModule,
