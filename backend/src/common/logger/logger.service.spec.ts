@@ -5,6 +5,7 @@ import {
   FileTransport,
   LoggerService,
   SentryTransport,
+  resolveLogLevel,
   resolveTransports,
 } from './logger.service';
 
@@ -52,7 +53,91 @@ describe('resolveTransports', () => {
   });
 });
 
+describe('resolveLogLevel (#2266)', () => {
+  it('defaults to DEBUG in development', () => {
+    expect(resolveLogLevel({ NODE_ENV: 'development' })).toBe('DEBUG');
+  });
+
+  it('defaults to INFO in production', () => {
+    expect(resolveLogLevel({ NODE_ENV: 'production' })).toBe('INFO');
+  });
+
+  it('defaults to INFO in staging', () => {
+    expect(resolveLogLevel({ NODE_ENV: 'staging' })).toBe('INFO');
+  });
+
+  it('honors an explicit LOG_LEVEL over the NODE_ENV default', () => {
+    expect(
+      resolveLogLevel({ NODE_ENV: 'production', LOG_LEVEL: 'DEBUG' }),
+    ).toBe('DEBUG');
+  });
+
+  it('is case-insensitive', () => {
+    expect(resolveLogLevel({ NODE_ENV: 'development', LOG_LEVEL: 'warn' })).toBe(
+      'WARN',
+    );
+  });
+
+  it('falls back to the NODE_ENV default for an unrecognized LOG_LEVEL', () => {
+    expect(
+      resolveLogLevel({ NODE_ENV: 'development', LOG_LEVEL: 'bogus' }),
+    ).toBe('DEBUG');
+  });
+});
+
 describe('LoggerService', () => {
+  const originalLogLevel = process.env.LOG_LEVEL;
+  const originalNodeEnv = process.env.NODE_ENV;
+
+  afterEach(() => {
+    process.env.LOG_LEVEL = originalLogLevel;
+    process.env.NODE_ENV = originalNodeEnv;
+  });
+
+  describe('level filtering (#2266)', () => {
+    it('does not write entries below the configured minimum level', () => {
+      process.env.LOG_LEVEL = 'WARN';
+      const service = new LoggerService();
+      const writeSpy = jest
+        .spyOn(ConsoleTransport.prototype, 'write')
+        .mockImplementation(() => undefined);
+
+      service.debug('too quiet to log');
+      service.info('also too quiet to log');
+      service.warn('loud enough');
+
+      expect(writeSpy).toHaveBeenCalledTimes(1);
+      expect(writeSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'WARN', message: 'loud enough' }),
+      );
+      writeSpy.mockRestore();
+    });
+
+    it('writes everything when LOG_LEVEL is DEBUG', () => {
+      process.env.LOG_LEVEL = 'DEBUG';
+      const service = new LoggerService();
+      const writeSpy = jest
+        .spyOn(ConsoleTransport.prototype, 'write')
+        .mockImplementation(() => undefined);
+
+      service.debug('shows up');
+      service.fatal('also shows up');
+
+      expect(writeSpy).toHaveBeenCalledTimes(2);
+      writeSpy.mockRestore();
+    });
+
+    it('exposes isLevelEnabled for callers that want to skip expensive context building', () => {
+      process.env.LOG_LEVEL = 'ERROR';
+      const service = new LoggerService();
+
+      expect(service.isLevelEnabled('DEBUG')).toBe(false);
+      expect(service.isLevelEnabled('WARN')).toBe(false);
+      expect(service.isLevelEnabled('ERROR')).toBe(true);
+      expect(service.isLevelEnabled('FATAL')).toBe(true);
+    });
+  });
+
   it('writes each log entry to every configured transport', () => {
     const service = new LoggerService();
     const writeSpy = jest

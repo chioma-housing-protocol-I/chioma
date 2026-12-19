@@ -166,6 +166,26 @@ These fields appear as `[REDACTED]` in log output. Sanitization is applied recur
 | ERROR | Failures requiring investigation               | Database query failed, 5xx response |
 | FATAL | Unrecoverable errors, service startup failures | Database connection failed, OOM     |
 
+#### Level filtering (#2266)
+
+`LoggerService` only writes an entry when its level meets the configured
+minimum, via the `LOG_LEVEL` environment variable:
+
+```
+LOG_LEVEL=WARN   # DEBUG | INFO | WARN | ERROR | FATAL
+```
+
+- Unset, it defaults to `DEBUG` in development/test (nothing is silently
+  dropped locally) and `INFO` in staging/production (routine debug-level
+  logging doesn't flood durable sinks there).
+- An unrecognized value falls back to that same `NODE_ENV`-based default.
+- `LoggerService#isLevelEnabled(level)` lets a caller check whether a level
+  is enabled before doing expensive work to build a log's context, without
+  constructing the entry first.
+
+Filtering happens before any transport is invoked, so a filtered-out entry
+never reaches the console, the file transport, or Sentry.
+
 ### Structured Log Format
 
 Every log entry follows this JSON structure:
