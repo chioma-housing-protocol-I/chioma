@@ -27,6 +27,8 @@ import { PropertiesService } from './properties.service';
 import { PropertyImportService } from './property-import.service';
 import { CreatePropertyDto } from './dto/create-property.dto';
 import { BulkCreatePropertiesDto } from './dto/bulk-create-properties.dto';
+import { BulkUpdatePropertiesDto } from './dto/bulk-update-properties.dto';
+import { BulkDeletePropertiesDto } from './dto/bulk-delete-properties.dto';
 import { UpdatePropertyDto } from './dto/update-property.dto';
 import { QueryPropertyDto } from './dto/query-property.dto';
 import {
@@ -111,6 +113,48 @@ export class PropertiesController {
       user.id,
       user,
     );
+  }
+
+  @Patch('bulk')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.AGENT, UserRole.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Bulk update property listings',
+    description:
+      'Updates up to 500 listings by id. Each item is authorized and applied independently, so one failing item does not block the rest of the batch.',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Per-item results: succeeded properties and failed ids with error messages',
+  })
+  async bulkUpdate(
+    @Body() dto: BulkUpdatePropertiesDto,
+    @CurrentUser() user: User,
+  ) {
+    return await this.propertiesService.bulkUpdate(dto.items, user);
+  }
+
+  @Delete('bulk')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.AGENT, UserRole.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Bulk delete (archive) property listings',
+    description:
+      'Archives up to 500 listings by id. Each item is authorized and applied independently, so one failing item does not block the rest of the batch.',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Per-item results: succeeded ids and failed ids with error messages',
+  })
+  async bulkRemove(
+    @Body() dto: BulkDeletePropertiesDto,
+    @CurrentUser() user: User,
+  ) {
+    return await this.propertiesService.bulkRemove(dto.ids, user);
   }
 
   @Get()

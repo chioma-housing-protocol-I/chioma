@@ -622,6 +622,85 @@ describe('PropertiesService', () => {
     });
   });
 
+  describe('bulkUpdate', () => {
+    it('updates every item through the same ownership-checked update()', async () => {
+      const updateSpy = jest
+        .spyOn(service, 'update')
+        .mockResolvedValue(mockProperty);
+
+      const result = await service.bulkUpdate(
+        [
+          { id: 'property-1', data: { title: 'New title 1' } },
+          { id: 'property-2', data: { title: 'New title 2' } },
+        ],
+        mockOwner,
+      );
+
+      expect(updateSpy).toHaveBeenCalledTimes(2);
+      expect(updateSpy).toHaveBeenNthCalledWith(
+        1,
+        'property-1',
+        { title: 'New title 1' },
+        mockOwner,
+      );
+      expect(result.succeeded).toEqual([mockProperty, mockProperty]);
+      expect(result.failed).toEqual([]);
+    });
+
+    it('collects per-item failures without aborting the rest of the batch', async () => {
+      jest
+        .spyOn(service, 'update')
+        .mockResolvedValueOnce(mockProperty)
+        .mockRejectedValueOnce(new AuthorizationError('not allowed'))
+        .mockResolvedValueOnce(mockProperty);
+
+      const result = await service.bulkUpdate(
+        [
+          { id: 'property-1', data: {} },
+          { id: 'property-2', data: {} },
+          { id: 'property-3', data: {} },
+        ],
+        mockOwner,
+      );
+
+      expect(result.succeeded).toHaveLength(2);
+      expect(result.failed).toEqual([
+        { id: 'property-2', error: 'not allowed' },
+      ]);
+    });
+  });
+
+  describe('bulkRemove', () => {
+    it('removes every id through the same ownership-checked remove()', async () => {
+      const removeSpy = jest.spyOn(service, 'remove').mockResolvedValue();
+
+      const result = await service.bulkRemove(
+        ['property-1', 'property-2'],
+        mockOwner,
+      );
+
+      expect(removeSpy).toHaveBeenCalledTimes(2);
+      expect(result.succeeded).toEqual(['property-1', 'property-2']);
+      expect(result.failed).toEqual([]);
+    });
+
+    it('collects per-item failures without aborting the rest of the batch', async () => {
+      jest
+        .spyOn(service, 'remove')
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new PropertyNotFoundError('property-2'));
+
+      const result = await service.bulkRemove(
+        ['property-1', 'property-2'],
+        mockOwner,
+      );
+
+      expect(result.succeeded).toEqual(['property-1']);
+      expect(result.failed).toHaveLength(1);
+      expect(result.failed[0].id).toBe('property-2');
+    });
+  });
+
   describe('publish', () => {
     it('should publish a draft property', async () => {
       const draftProperty = { ...mockProperty, status: ListingStatus.DRAFT };
