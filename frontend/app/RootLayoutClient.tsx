@@ -6,6 +6,7 @@ import { StoreHydrator } from '@/store/StoreHydrator';
 import { InitialAuthProvider } from '@/store/InitialAuthContext';
 import type { AuthHint } from '@/store/authStore';
 import ErrorMonitoringProvider from '@/components/error/ErrorMonitoringProvider';
+import { MixpanelProvider } from '@/components/analytics/MixpanelProvider';
 import NetworkStatusBanner from '@/components/error/NetworkStatusBanner';
 import RateLimitNotifier from '@/components/error/RateLimitNotifier';
 import { ErrorProvider } from '@/components/error/ErrorProvider';
@@ -70,8 +71,10 @@ export function RootLayoutClient({
           <ModalProvider>
             <ErrorProvider>
               <StoreHydrator />
+              <RealtimeBridge />
               <ThemeManager />
               <ErrorMonitoringProvider />
+              <MixpanelProvider />
               <WebVitalsReporter />
               <PwaController />
               <OrientationHandler />
@@ -80,22 +83,6 @@ export function RootLayoutClient({
               <ConnectionStatusBanner />
               <RateLimitNotifier />
               <RouteAnnouncer />
-      <QueryProvider>
-        <ModalProvider>
-          <ErrorProvider>
-            <StoreHydrator />
-            <RealtimeBridge />
-            <ThemeManager />
-            <HtmlAttributesSync />
-            <ErrorMonitoringProvider />
-            <WebVitalsReporter />
-            <PwaController />
-            <OrientationHandler />
-            <NetworkIndicator />
-            <NetworkStatusBanner />
-            <ConnectionStatusBanner />
-            <RateLimitNotifier />
-            <RouteAnnouncer />
 
               {/* Page content - individual pages provide their own #main-content landmark */}
               {children}
@@ -104,17 +91,11 @@ export function RootLayoutClient({
               <ModalManager />
               <OfflineIndicator />
               <ToastProvider />
+              <ToastContainer position="top-right" />
             </ErrorProvider>
           </ModalProvider>
         </QueryProvider>
       </I18nProvider>
-            <ModalManager />
-            <OfflineIndicator />
-            <ToastProvider />
-            <ToastContainer position="top-right" />
-          </ErrorProvider>
-        </ModalProvider>
-      </QueryProvider>
     </InitialAuthProvider>
   );
 }
