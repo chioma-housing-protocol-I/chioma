@@ -2,17 +2,22 @@ import {
   Controller,
   Get,
   Patch,
+  Post,
   Delete,
   Param,
   Query,
+  Body,
   UseGuards,
   Request,
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
+import { PushNotificationService } from './push-notification.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
 import { Notification } from './entities/notification.entity';
+import { SubscribeToPushDto } from './dto/subscribe-to-push.dto';
+import { UnsubscribeFromPushDto } from './dto/unsubscribe-from-push.dto';
 
 interface RequestWithUser extends Request {
   user: {
@@ -24,7 +29,39 @@ interface RequestWithUser extends Request {
 @UseGuards(JwtAuthGuard)
 @ApiTags('Notifications')
 export class NotificationsController {
-  constructor(private readonly notificationsService: NotificationsService) {}
+  constructor(
+    private readonly notificationsService: NotificationsService,
+    private readonly pushNotificationService: PushNotificationService,
+  ) {}
+
+  @ApiResponse({ status: 200, description: 'Retrieved' })
+  @ApiOperation({ summary: 'Get the VAPID public key for browser push' })
+  @Get('push/vapid-public-key')
+  getVapidPublicKey() {
+    return { publicKey: this.pushNotificationService.getVapidPublicKey() };
+  }
+
+  @ApiResponse({ status: 201, description: 'Subscribed' })
+  @ApiOperation({ summary: 'Subscribe this browser to push notifications' })
+  @Post('push/subscribe')
+  async subscribeToPush(
+    @Body() dto: SubscribeToPushDto,
+    @Request() req: RequestWithUser,
+  ) {
+    await this.pushNotificationService.subscribe(req.user.id, dto);
+    return { subscribed: true };
+  }
+
+  @ApiResponse({ status: 200, description: 'Unsubscribed' })
+  @ApiOperation({ summary: 'Unsubscribe this browser from push notifications' })
+  @Delete('push/subscribe')
+  async unsubscribeFromPush(
+    @Body() dto: UnsubscribeFromPushDto,
+    @Request() req: RequestWithUser,
+  ) {
+    await this.pushNotificationService.unsubscribe(req.user.id, dto.endpoint);
+    return { subscribed: false };
+  }
 
   @ApiResponse({ status: 200, description: 'Retrieved' })
   @ApiOperation({ summary: 'Get notifications' })

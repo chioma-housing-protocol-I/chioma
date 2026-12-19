@@ -38,6 +38,10 @@ describe('NotificationsService', () => {
     emitToUser: jest.fn(),
   };
 
+  const pushNotificationService = {
+    sendToUser: jest.fn().mockResolvedValue(undefined),
+  };
+
   const errorNotificationService = {
     notifyAlert: jest.fn().mockResolvedValue(undefined),
   };
@@ -75,6 +79,7 @@ describe('NotificationsService', () => {
       emailService as any,
       i18nService as any,
       realtimeService as any,
+      pushNotificationService as any,
       errorNotificationService as any,
       retryService as any,
       auditService as any,
