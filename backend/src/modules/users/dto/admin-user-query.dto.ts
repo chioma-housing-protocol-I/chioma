@@ -1,7 +1,14 @@
-import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { UserRole } from '../entities/user.entity';
 
 export enum AdminUserSortField {
   CREATED_AT = 'createdAt',
@@ -12,16 +19,17 @@ export enum AdminUserSortField {
 }
 
 export class AdminUserQueryDto extends PaginationQueryDto {
-  @ApiPropertyOptional({ description: 'Filter by user role' })
+  @ApiPropertyOptional({ description: 'Filter by user role', enum: UserRole })
   @IsOptional()
-  @IsString()
-  role?: string;
+  @IsEnum(UserRole)
+  role?: UserRole;
 
   @ApiPropertyOptional({
     description: 'Search by email, first name, or last name',
   })
   @IsOptional()
   @IsString()
+  @MaxLength(254)
   search?: string;
 
   @ApiPropertyOptional({ description: 'Filter by email verification status' })
