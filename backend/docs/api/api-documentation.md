@@ -1,5 +1,7 @@
 # Chioma API Documentation
 
+See [API Error Codes Reference](../../../docs/api-error-codes.md) for machine-readable error codes, causes, and solutions.
+
 ## Overview
 
 The Chioma API is a RESTful API built on NestJS that provides endpoints for managing rental agreements, user authentication, and Stellar blockchain-based payments. The API follows a hybrid architecture combining traditional web2 authentication with Web3 Stellar wallet authentication.

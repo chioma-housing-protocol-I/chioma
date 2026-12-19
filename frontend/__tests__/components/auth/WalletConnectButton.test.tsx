@@ -94,7 +94,9 @@ vi.mock('@/lib/stellar-auth', () => ({
 
 vi.mock('@/lib/stellar-network', () => ({
   getConfiguredNetwork: vi.fn().mockReturnValue('TESTNET'),
-  getNetworkLabel: vi.fn((n: string) => (n === 'PUBLIC' ? 'Mainnet' : 'Testnet')),
+  getNetworkLabel: vi.fn((n: string) =>
+    n === 'PUBLIC' ? 'Mainnet' : 'Testnet',
+  ),
   getNetworkPassphrase: vi.fn().mockReturnValue('Test Network'),
   matchWalletNetwork: vi.fn(
     (walletNetwork: { network: string; networkPassphrase: string } | null) => {
@@ -387,8 +389,12 @@ describe('WalletConnectButton', () => {
       render(<WalletConnectButton />);
       fireEvent.click(screen.getByRole('button'));
 
-      await waitFor(() => expect(screen.getByRole('button')).not.toBeDisabled());
+      await waitFor(() =>
+        expect(screen.getByRole('button')).not.toBeDisabled(),
+      );
     });
+  });
+
   it('closes the modal without connecting when Cancel is clicked', async () => {
     render(<WalletConnectButton />);
     fireEvent.click(screen.getByRole('button', { name: /connect wallet/i }));

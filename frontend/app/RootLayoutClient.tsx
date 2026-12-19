@@ -70,6 +70,7 @@ export function RootLayoutClient({
           <ModalProvider>
             <ErrorProvider>
               <StoreHydrator />
+              <RealtimeBridge />
               <ThemeManager />
               <ErrorMonitoringProvider />
               <WebVitalsReporter />
@@ -80,41 +81,17 @@ export function RootLayoutClient({
               <ConnectionStatusBanner />
               <RateLimitNotifier />
               <RouteAnnouncer />
-      <QueryProvider>
-        <ModalProvider>
-          <ErrorProvider>
-            <StoreHydrator />
-            <RealtimeBridge />
-            <ThemeManager />
-            <HtmlAttributesSync />
-            <ErrorMonitoringProvider />
-            <WebVitalsReporter />
-            <PwaController />
-            <OrientationHandler />
-            <NetworkIndicator />
-            <NetworkStatusBanner />
-            <ConnectionStatusBanner />
-            <RateLimitNotifier />
-            <RouteAnnouncer />
-
               {/* Page content - individual pages provide their own #main-content landmark */}
               {children}
               <MobileBottomNav />
-
               <ModalManager />
               <OfflineIndicator />
               <ToastProvider />
+              <ToastContainer position="top-right" />
             </ErrorProvider>
           </ModalProvider>
         </QueryProvider>
       </I18nProvider>
-            <ModalManager />
-            <OfflineIndicator />
-            <ToastProvider />
-            <ToastContainer position="top-right" />
-          </ErrorProvider>
-        </ModalProvider>
-      </QueryProvider>
     </InitialAuthProvider>
   );
 }

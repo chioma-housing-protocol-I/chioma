@@ -39,18 +39,13 @@ export const LOCALE_OPTIONS: LocaleOption[] = [
   { code: 'he', label: 'Hebrew', nativeLabel: 'עברית', dir: 'rtl' },
 ];
 
-const SUPPORTED_LOCALE_CODES: SupportedLocale[] = LOCALE_OPTIONS.map(
-  (o) => o.code,
-);
-
-/** Type guard for values read from storage / the browser. */
-export function isSupportedLocale(value: unknown): value is SupportedLocale {
 /** All locale codes the app ships translations for. */
 export const SUPPORTED_LOCALE_CODES: SupportedLocale[] = LOCALE_OPTIONS.map(
   (option) => option.code,
 );
 
-function isSupportedLocaleCode(value: unknown): value is SupportedLocale {
+/** Type guard for values read from storage / the browser. */
+export function isSupportedLocale(value: unknown): value is SupportedLocale {
   return (
     typeof value === 'string' &&
     (SUPPORTED_LOCALE_CODES as string[]).includes(value)
@@ -108,7 +103,6 @@ export const useI18nStore = create<I18nStore>()(
         1: (state) => {
           const legacy = state as Record<string, unknown>;
           const locale = isSupportedLocale(legacy.locale)
-          const locale = isSupportedLocaleCode(legacy.locale)
             ? legacy.locale
             : 'en';
           return { locale };
@@ -131,7 +125,6 @@ export const useI18nStore = create<I18nStore>()(
           ) {
             const browserLang = navigator.language.split('-')[0];
             if (isSupportedLocale(browserLang)) {
-            if (isSupportedLocaleCode(browserLang)) {
               state.setLocale(browserLang);
             }
           }
@@ -213,12 +206,9 @@ export function useTranslation() {
 
   function t(key: TranslationPath, vars?: TranslationVars): string {
     return translate(activeLocale, key, vars);
-  const dict = TRANSLATIONS[activeLocale] as unknown as Record<string, unknown>;
-  const dir = getDirectionForLocale(activeLocale);
-
-  function t(key: TranslationPath): string {
-    return getNestedValue(dict, key);
   }
+
+  const dir = getDirectionForLocale(activeLocale);
 
   return {
     t,
