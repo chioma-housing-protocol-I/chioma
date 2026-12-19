@@ -61,6 +61,9 @@ export enum AuditAction {
   BULK_OPERATION = 'BULK_OPERATION',
   // Async delivery
   NOTIFICATION_DELIVERY_FAILED = 'NOTIFICATION_DELIVERY_FAILED',
+  // Database transaction lifecycle
+  TRANSACTION_COMMITTED = 'TRANSACTION_COMMITTED',
+  TRANSACTION_ROLLED_BACK = 'TRANSACTION_ROLLED_BACK',
 }
 
 export enum AuditStatus {

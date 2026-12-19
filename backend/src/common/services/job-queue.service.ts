@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { WorkerPoolService } from '../concurrency/worker-pool.service';
 
 export interface JobPayload {
   type: string;
@@ -7,63 +8,69 @@ export interface JobPayload {
   priority?: number;
 }
 
+const POOL_NAME = 'job-queue';
+const DEFAULT_CONCURRENCY = 4;
+
 /**
  * In-process job queue using NestJS @nestjs/schedule for background tasks.
+ * Jobs are dispatched through a {@link WorkerPoolService} pool so up to
+ * `JOB_QUEUE_CONCURRENCY` of them run at once instead of one at a time.
  * For high-throughput production: swap with BullMQ + Redis backed queues.
  */
 @Injectable()
-export class JobQueueService {
+export class JobQueueService implements OnModuleInit {
   private readonly logger = new Logger(JobQueueService.name);
   private readonly queue: Array<JobPayload & { id: string; createdAt: Date }> =
     [];
-  private processing = false;
+  private dispatching = false;
+
+  constructor(private readonly workerPool: WorkerPoolService) {}
+
+  onModuleInit(): void {
+    const concurrency =
+      Number(process.env.JOB_QUEUE_CONCURRENCY) || DEFAULT_CONCURRENCY;
+    this.workerPool.configure(POOL_NAME, { concurrency });
+  }
 
   async enqueue(job: JobPayload): Promise<string> {
     const id = `job_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     this.queue.push({ ...job, id, createdAt: new Date() });
     this.logger.debug(`Enqueued job: ${job.type} id=${id}`);
-    // Trigger processing if not running
-    if (!this.processing) {
-      setImmediate(() => {
-        void this.processNext();
-      });
-    }
+    setImmediate(() => this.dispatchAll());
     return id;
   }
 
   @Cron(CronExpression.EVERY_10_SECONDS)
   async drainQueue(): Promise<void> {
-    if (this.queue.length > 0 && !this.processing) {
-      await this.processNext();
+    this.dispatchAll();
+  }
+
+  /** Hands every currently-queued job to the worker pool to run concurrently. */
+  private dispatchAll(): void {
+    if (this.dispatching) return;
+    this.dispatching = true;
+    try {
+      // Sort by priority descending, then FIFO
+      this.queue.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+      let job: (JobPayload & { id: string; createdAt: Date }) | undefined;
+      while ((job = this.queue.shift())) {
+        void this.runJob(job);
+      }
+    } finally {
+      this.dispatching = false;
     }
   }
 
-  private async processNext(): Promise<void> {
-    if (this.processing || this.queue.length === 0) return;
-    this.processing = true;
-
-    // Sort by priority descending, then FIFO
-    this.queue.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
-    const job = this.queue.shift();
-    if (!job) {
-      this.processing = false;
-      return;
-    }
-
+  private async runJob(
+    job: JobPayload & { id: string; createdAt: Date },
+  ): Promise<void> {
     try {
-      await this.handleJob(job);
+      await this.workerPool.submit(POOL_NAME, () => this.handleJob(job));
       this.logger.debug(`Completed job: ${job.type} id=${job.id}`);
     } catch (error) {
       this.logger.error(
         `Failed job: ${job.type} id=${job.id} error=${error.message}`,
       );
-    } finally {
-      this.processing = false;
-      if (this.queue.length > 0) {
-        setImmediate(() => {
-          void this.processNext();
-        });
-      }
     }
   }
 
@@ -89,9 +96,12 @@ export class JobQueueService {
   }
 
   getQueueStats() {
+    const pool = this.workerPool.getStats(POOL_NAME);
     return {
-      pending: this.queue.length,
-      processing: this.processing,
+      pending: this.queue.length + (pool?.pending ?? 0),
+      processing: (pool?.active ?? 0) > 0,
+      active: pool?.active ?? 0,
+      concurrency: pool?.concurrency ?? DEFAULT_CONCURRENCY,
     };
   }
 }
