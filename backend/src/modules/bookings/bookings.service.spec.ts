@@ -27,6 +27,9 @@ describe('BookingsService', () => {
   let bookingRepository: jest.Mocked<Repository<Booking>>;
   let propertyRepository: jest.Mocked<Repository<Property>>;
   let notificationsService: jest.Mocked<NotificationsService>;
+  let paymentService: jest.Mocked<
+    Pick<PaymentService, 'createPendingPayment' | 'completePaymentForBooking'>
+  >;
   let dataSource: DataSource;
   let emailQueue: { add: jest.Mock };
 
@@ -111,6 +114,14 @@ describe('BookingsService', () => {
           useValue: {
             createPayment: jest.fn(),
             chargePayment: jest.fn(),
+            // create()/confirm() call these through the transaction's
+            // queryRunner.manager; without mocking them, create()/confirm()
+            // throw a TypeError on the real (unmocked) methods before ever
+            // reaching commit - masked only because the whole suite
+            // currently fails to compile (#2277, see also the new
+            // "transaction rollback" describe block below).
+            createPendingPayment: jest.fn().mockResolvedValue(undefined),
+            completePaymentForBooking: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -139,6 +150,7 @@ describe('BookingsService', () => {
     bookingRepository = module.get(getRepositoryToken(Booking));
     propertyRepository = module.get(getRepositoryToken(Property));
     notificationsService = module.get(NotificationsService);
+    paymentService = module.get(PaymentService);
     dataSource = module.get(DataSource);
     jest.clearAllMocks();
     mockQueryBuilder.leftJoinAndSelect.mockReturnThis();
@@ -561,6 +573,77 @@ describe('BookingsService', () => {
         expect.any(String),
         'booking',
       );
+    });
+  });
+
+  describe('transaction rollback on unexpected write failures (#2277)', () => {
+    it('rolls back and releases the query runner, and rethrows, when the booking save fails', async () => {
+      propertyRepository.findOne.mockResolvedValue(mockProperty);
+      const dbError = new Error(
+        'duplicate key value violates unique constraint',
+      );
+      mockQueryRunner.manager.save.mockRejectedValueOnce(dbError);
+
+      await expect(
+        service.create('guest-1', {
+          propertyId: 'property-1',
+          checkIn: '2026-08-01',
+          checkOut: '2026-08-05',
+          guests: 2,
+          paymentMethod: BookingPaymentMethod.CARD,
+        }),
+      ).rejects.toThrow(dbError);
+
+      expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQueryRunner.release).toHaveBeenCalled();
+    });
+
+    it('rolls back and releases the query runner when creating the pending payment fails', async () => {
+      propertyRepository.findOne.mockResolvedValue(mockProperty);
+      const paymentError = new Error('payment gateway unreachable');
+      (paymentService.createPendingPayment as jest.Mock).mockRejectedValueOnce(
+        paymentError,
+      );
+
+      await expect(
+        service.create('guest-1', {
+          propertyId: 'property-1',
+          checkIn: '2026-08-01',
+          checkOut: '2026-08-05',
+          guests: 2,
+          paymentMethod: BookingPaymentMethod.CARD,
+        }),
+      ).rejects.toThrow(paymentError);
+
+      expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQueryRunner.release).toHaveBeenCalled();
+      // The booking write itself succeeded before the payment step failed -
+      // rollback must undo it rather than leaving an orphaned booking row.
+      expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+    });
+
+    it('rolls back and releases the query runner when confirming a booking fails to complete its payment', async () => {
+      const pendingBooking = {
+        id: 'booking-1',
+        propertyId: 'property-1',
+        status: BookingStatus.PENDING,
+      } as unknown as Booking;
+      bookingRepository.findOne.mockResolvedValue(pendingBooking);
+      propertyRepository.findOne.mockResolvedValue(mockProperty);
+      const paymentError = new Error('payment gateway unreachable');
+      (
+        paymentService.completePaymentForBooking as jest.Mock
+      ).mockRejectedValueOnce(paymentError);
+
+      await expect(service.confirm('host-1', 'booking-1')).rejects.toThrow(
+        paymentError,
+      );
+
+      expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+      expect(mockQueryRunner.release).toHaveBeenCalled();
     });
   });
 });
