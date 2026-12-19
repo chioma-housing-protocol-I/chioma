@@ -53,7 +53,6 @@ describe('PropertiesController', () => {
     emailNotifications: true,
     smsNotifications: false,
     marketingOptIn: false,
-    emailCollectedAt: null,
   };
 
   const mockProperty: Property = {
@@ -140,6 +139,8 @@ describe('PropertiesController', () => {
     findOnePublic: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
+    bulkUpdate: jest.fn(),
+    bulkRemove: jest.fn(),
     publish: jest.fn(),
     archive: jest.fn(),
     markAsRented: jest.fn(),
@@ -398,6 +399,41 @@ describe('PropertiesController', () => {
         'property-id',
         mockUser,
       );
+    });
+  });
+
+  describe('bulkUpdate', () => {
+    it('delegates to PropertiesService.bulkUpdate and returns per-item results', async () => {
+      const items = [{ id: 'property-id', data: { title: 'New title' } }];
+      const expected = {
+        succeeded: [{ ...mockProperty, title: 'New title' }],
+        failed: [],
+      };
+      mockPropertiesService.bulkUpdate.mockResolvedValue(expected);
+
+      const result = await controller.bulkUpdate({ items }, mockUser);
+
+      expect(mockPropertiesService.bulkUpdate).toHaveBeenCalledWith(
+        items,
+        mockUser,
+      );
+      expect(result).toEqual(expected);
+    });
+  });
+
+  describe('bulkRemove', () => {
+    it('delegates to PropertiesService.bulkRemove and returns per-item results', async () => {
+      const ids = ['property-id'];
+      const expected = { succeeded: ids, failed: [] };
+      mockPropertiesService.bulkRemove.mockResolvedValue(expected);
+
+      const result = await controller.bulkRemove({ ids }, mockUser);
+
+      expect(mockPropertiesService.bulkRemove).toHaveBeenCalledWith(
+        ids,
+        mockUser,
+      );
+      expect(result).toEqual(expected);
     });
   });
 

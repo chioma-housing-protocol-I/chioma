@@ -279,6 +279,61 @@ export class PropertiesService {
     await this.cacheService.invalidatePropertyDomainCaches(id);
   }
 
+  /**
+   * Bulk update, one item at a time through the same ownership-checked
+   * `update()` used by the single-property endpoint. Each item succeeds or
+   * fails independently so one bad id doesn't block the rest of the batch.
+   */
+  async bulkUpdate(
+    items: { id: string; data: UpdatePropertyDto }[],
+    user: User,
+  ): Promise<{
+    succeeded: Property[];
+    failed: { id: string; error: string }[];
+  }> {
+    const succeeded: Property[] = [];
+    const failed: { id: string; error: string }[] = [];
+
+    for (const item of items) {
+      try {
+        succeeded.push(await this.update(item.id, item.data, user));
+      } catch (error) {
+        failed.push({
+          id: item.id,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+
+    return { succeeded, failed };
+  }
+
+  /**
+   * Bulk delete, one id at a time through the same ownership-checked
+   * `remove()` used by the single-property endpoint.
+   */
+  async bulkRemove(
+    ids: string[],
+    user: User,
+  ): Promise<{ succeeded: string[]; failed: { id: string; error: string }[] }> {
+    const succeeded: string[] = [];
+    const failed: { id: string; error: string }[] = [];
+
+    for (const id of ids) {
+      try {
+        await this.remove(id, user);
+        succeeded.push(id);
+      } catch (error) {
+        failed.push({
+          id,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+
+    return { succeeded, failed };
+  }
+
   async publish(id: string, user: User): Promise<Property> {
     const property = await this.findOne(id);
     this.verifyOwnership(property, user);

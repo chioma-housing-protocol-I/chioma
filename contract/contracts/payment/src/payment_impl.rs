@@ -174,11 +174,17 @@ pub fn create_payment_record(
     })
 }
 
-/// Calculate payment split between landlord and agent
+/// Calculate payment split between landlord and agent.
+///
+/// `amount * commission_rate` can exceed `i128::MAX` for amounts close to
+/// `i128::MAX` combined with a non-zero commission (found by the fuzz tests
+/// in `tests_property.rs`, #2258). Uses saturating arithmetic, matching the
+/// pattern already used for rent escalation and late fees in this crate, so
+/// an extreme input clamps instead of panicking the contract.
 pub fn calculate_payment_split(amount: &i128, commission_rate: &u32) -> (i128, i128) {
     // commission_rate is in basis points (1 basis point = 0.01%)
-    let agent_amount = (amount * (*commission_rate as i128)) / 10000;
-    let landlord_amount = amount - agent_amount;
+    let agent_amount = amount.saturating_mul(*commission_rate as i128) / 10000;
+    let landlord_amount = amount.saturating_sub(agent_amount);
     (landlord_amount, agent_amount)
 }
 

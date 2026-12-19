@@ -16,9 +16,11 @@ import { RouteAnnouncer } from '@/components/accessibility/RouteAnnouncer';
 import { WebVitalsReporter } from '@/components/web-vitals/WebVitalsReporter';
 import { OrientationHandler } from '@/components/orientation/OrientationHandler';
 import { I18nProvider } from '@/components/i18n/I18nProvider';
+import { HtmlAttributesSync } from '@/components/i18n/HtmlAttributesSync';
 import NetworkIndicator from '@/components/shared/NetworkIndicator';
 import ThemeManager from '@/components/ThemeManager';
 import { MobileBottomNav } from '@/components/navigation/MobileBottomNav';
+import { PageTransition } from '@/components/navigation/PageTransition';
 
 // Components above are imported from their own modules rather than through
 // barrel files (`@/components/modals`, `@/components/offline`, ...) so the
@@ -70,7 +72,9 @@ export function RootLayoutClient({
           <ModalProvider>
             <ErrorProvider>
               <StoreHydrator />
+              <RealtimeBridge />
               <ThemeManager />
+              <HtmlAttributesSync />
               <ErrorMonitoringProvider />
               <WebVitalsReporter />
               <PwaController />
@@ -80,41 +84,19 @@ export function RootLayoutClient({
               <ConnectionStatusBanner />
               <RateLimitNotifier />
               <RouteAnnouncer />
-      <QueryProvider>
-        <ModalProvider>
-          <ErrorProvider>
-            <StoreHydrator />
-            <RealtimeBridge />
-            <ThemeManager />
-            <HtmlAttributesSync />
-            <ErrorMonitoringProvider />
-            <WebVitalsReporter />
-            <PwaController />
-            <OrientationHandler />
-            <NetworkIndicator />
-            <NetworkStatusBanner />
-            <ConnectionStatusBanner />
-            <RateLimitNotifier />
-            <RouteAnnouncer />
 
               {/* Page content - individual pages provide their own #main-content landmark */}
-              {children}
+              <PageTransition>{children}</PageTransition>
               <MobileBottomNav />
 
               <ModalManager />
               <OfflineIndicator />
               <ToastProvider />
+              <ToastContainer position="top-right" />
             </ErrorProvider>
           </ModalProvider>
         </QueryProvider>
       </I18nProvider>
-            <ModalManager />
-            <OfflineIndicator />
-            <ToastProvider />
-            <ToastContainer position="top-right" />
-          </ErrorProvider>
-        </ModalProvider>
-      </QueryProvider>
     </InitialAuthProvider>
   );
 }
