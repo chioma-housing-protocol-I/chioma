@@ -7,6 +7,7 @@ import { AlertService } from './alert.service';
 import { AlertPayload } from './alert.types';
 import { PerformanceMonitorService } from './performance-monitor.service';
 import { parseQueryPlan, QueryPlanSummary } from './query-plan.analyzer';
+import { DatabasePerformanceService } from '../database-performance/database-performance.service';
 
 export interface DatabasePoolMetrics {
   totalConnections: number;
@@ -92,6 +93,7 @@ export class DatabaseMonitorService {
     private readonly metricsService: MetricsService,
     private readonly alertService: AlertService,
     private readonly performanceMonitor: PerformanceMonitorService,
+    private readonly databasePerformanceService: DatabasePerformanceService,
   ) {
     this.logger.log('DatabaseMonitorService initialized');
   }
@@ -632,6 +634,79 @@ export class DatabaseMonitorService {
 
   recordQueryDuration(operation: string, durationMs: number): void {
     this.metricsService.recordDatabaseQuery(operation, durationMs);
+  }
+
+  /**
+   * Daily alerting for the unused-index and bloat findings that
+   * DatabasePerformanceService already computes on demand for the
+   * performance-report API (issue #2276). Pool/query-time health is
+   * already checked every minute above; unused indexes and bloat change
+   * far more slowly, so a daily cadence is enough to catch drift without
+   * re-running these `pg_stat_user_indexes`/size queries constantly.
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  async checkIndexHealth(): Promise<void> {
+    try {
+      const [indexSizes, tableSizes, unused] = await Promise.all([
+        this.databasePerformanceService.getIndexSizes(),
+        this.databasePerformanceService.getTableSizes(),
+        this.databasePerformanceService.getUnusedIndexes(),
+      ]);
+      const bloatedTables = this.databasePerformanceService.getBloatedTables(
+        tableSizes,
+        indexSizes,
+      );
+
+      const alerts: AlertPayload[] = [];
+
+      if (unused.length > 0) {
+        alerts.push({
+          status: 'firing',
+          labels: {
+            alertname: 'database_unused_indexes',
+            severity: 'warning',
+            service: 'chioma-backend',
+          },
+          annotations: {
+            summary: `${unused.length} unused or rarely-used index(es) detected`,
+            description: unused
+              .slice(0, 5)
+              .map((idx) => `${idx.tablename}.${idx.indexname} (${idx.index_size})`)
+              .join(', '),
+          },
+          startsAt: new Date().toISOString(),
+          generatorURL: '',
+        });
+      }
+
+      if (bloatedTables.length > 0) {
+        alerts.push({
+          status: 'firing',
+          labels: {
+            alertname: 'database_table_index_bloat',
+            severity: 'warning',
+            service: 'chioma-backend',
+          },
+          annotations: {
+            summary: `${bloatedTables.length} table(s) with index-to-table size ratio > 150%`,
+            description: bloatedTables
+              .slice(0, 5)
+              .map((t) => `${t.table_name} (${t.total_size})`)
+              .join(', '),
+          },
+          startsAt: new Date().toISOString(),
+          generatorURL: '',
+        });
+      }
+
+      if (alerts.length > 0) {
+        await this.alertService.handleAlert({ alerts });
+      }
+    } catch (error) {
+      this.logger.error(
+        `Failed to run scheduled index health check: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   private formatBytes(bytes: number): string {

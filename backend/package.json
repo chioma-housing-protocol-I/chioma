@@ -168,6 +168,7 @@
     "typeorm-naming-strategies": "^4.1.0",
     "uuid": "^8.3.2",
     "validator": "^13.11.0",
+    "web-push": "^4.0.0",
     "winston": "^3.11.0",
     "winston-daily-rotate-file": "^5.0.0",
     "zod": "^4.3.6"
@@ -199,6 +200,7 @@
     "@types/speakeasy": "^2.0.9",
     "@types/supertest": "^6.0.2",
     "@types/validator": "^13.11.7",
+    "@types/web-push": "^3.6.4",
     "autocannon": "^7.14.0",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",

@@ -6,6 +6,7 @@ import { User } from '../users/entities/user.entity';
 import { EmailService } from './email.service';
 import { I18nService } from '../i18n/i18n.service';
 import { NotificationsRealtimeService } from './notifications-realtime.service';
+import { PushNotificationService } from './push-notification.service';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   UserPreferences,
@@ -61,6 +62,7 @@ export class NotificationsService {
     private readonly emailService: EmailService,
     private readonly i18nService: I18nService,
     private readonly realtimeService: NotificationsRealtimeService,
+    private readonly pushNotificationService: PushNotificationService,
     @Inject(forwardRef(() => ErrorNotificationService))
     private readonly errorNotificationService: ErrorNotificationService,
     private readonly retryService: RetryService,
@@ -110,6 +112,27 @@ export class NotificationsService {
         if (!realtimeDelivery.ok) {
           this.logger.debug(
             `Realtime notification delivery failed for ${userId}: ${realtimeDelivery.error.message}`,
+          );
+        }
+      }
+
+      if (this.shouldDeliverPush(preferences, type)) {
+        // Best-effort for the same reason as realtime delivery above: the
+        // notification already persisted, so a failed push send must not
+        // fail the notification as a whole.
+        const pushDelivery = await this.deliverWithRetry(
+          'push',
+          payload,
+          () =>
+            this.pushNotificationService.sendToUser(userId, {
+              title,
+              body: message,
+              url: '/user/notifications',
+            }),
+        );
+        if (!pushDelivery.ok) {
+          this.logger.debug(
+            `Push notification delivery failed for ${userId}: ${pushDelivery.error.message}`,
           );
         }
       }
@@ -422,5 +445,27 @@ export class NotificationsService {
     }
 
     return true;
+  }
+
+  /**
+   * "Important events" per #2273: new messages and anything flagged as a
+   * critical alert. Everything else is left to the in-app/email channels
+   * rather than interrupting the user with a browser push.
+   */
+  private shouldDeliverPush(
+    preferences: UserPreferences,
+    type: string,
+  ): boolean {
+    const normalized = type.toLowerCase();
+
+    if (normalized.includes('message')) {
+      return preferences.notifications.push.newMessages;
+    }
+
+    if (normalized.includes('critical') || normalized.includes('urgent')) {
+      return preferences.notifications.push.criticalAlerts;
+    }
+
+    return false;
   }
 }

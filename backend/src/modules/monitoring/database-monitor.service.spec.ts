@@ -6,6 +6,7 @@ import { AlertService } from './alert.service';
 import { DatabaseMonitorService } from './database-monitor.service';
 import { MetricsService } from './metrics.service';
 import { PerformanceMonitorService } from './performance-monitor.service';
+import { DatabasePerformanceService } from '../database-performance/database-performance.service';
 
 interface DriverPoolStub {
   totalCount: number;
@@ -51,10 +52,22 @@ describe('DatabaseMonitorService', () => {
   let service: DatabaseMonitorService;
   let metricsService: jest.Mocked<Pick<MetricsService, 'setDatabasePoolUsage'>>;
   let alertService: jest.Mocked<Pick<AlertService, 'handleAlert'>>;
+  let databasePerformanceService: jest.Mocked<
+    Pick<
+      DatabasePerformanceService,
+      'getIndexSizes' | 'getTableSizes' | 'getUnusedIndexes' | 'getBloatedTables'
+    >
+  >;
 
   async function build(driverPool?: DriverPoolStub) {
     metricsService = { setDatabasePoolUsage: jest.fn() };
     alertService = { handleAlert: jest.fn().mockResolvedValue(undefined) };
+    databasePerformanceService = {
+      getIndexSizes: jest.fn().mockResolvedValue([]),
+      getTableSizes: jest.fn().mockResolvedValue([]),
+      getUnusedIndexes: jest.fn().mockResolvedValue([]),
+      getBloatedTables: jest.fn().mockReturnValue([]),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -63,6 +76,10 @@ describe('DatabaseMonitorService', () => {
         { provide: MetricsService, useValue: metricsService },
         { provide: AlertService, useValue: alertService },
         { provide: PerformanceMonitorService, useValue: {} },
+        {
+          provide: DatabasePerformanceService,
+          useValue: databasePerformanceService,
+        },
       ],
     }).compile();
 
@@ -170,6 +187,77 @@ describe('DatabaseMonitorService', () => {
           expect.stringMatching(/^database_application_pool/),
         ]),
       );
+    });
+  });
+
+  describe('checkIndexHealth', () => {
+    it('fires no alert when there are no unused indexes or bloated tables', async () => {
+      await build();
+
+      await service.checkIndexHealth();
+
+      expect(alertService.handleAlert).not.toHaveBeenCalled();
+    });
+
+    it('fires a warning alert when unused indexes are found', async () => {
+      await build();
+      databasePerformanceService.getUnusedIndexes.mockResolvedValue([
+        {
+          schemaname: 'public',
+          tablename: 'payments',
+          indexname: 'idx_old',
+          idx_scan: 0,
+          index_size: '10 MB',
+          index_size_bytes: '10485760',
+        },
+      ]);
+
+      await service.checkIndexHealth();
+
+      expect(alertService.handleAlert).toHaveBeenCalledWith({
+        alerts: expect.arrayContaining([
+          expect.objectContaining({
+            labels: expect.objectContaining({
+              alertname: 'database_unused_indexes',
+            }),
+          }),
+        ]),
+      });
+    });
+
+    it('fires a warning alert when bloated tables are found', async () => {
+      await build();
+      databasePerformanceService.getBloatedTables.mockReturnValue([
+        {
+          table_name: 'disputes',
+          total_size: '500 MB',
+          table_size: '200 MB',
+          external_size: '300 MB',
+          total_size_bytes: '524288000',
+        },
+      ]);
+
+      await service.checkIndexHealth();
+
+      expect(alertService.handleAlert).toHaveBeenCalledWith({
+        alerts: expect.arrayContaining([
+          expect.objectContaining({
+            labels: expect.objectContaining({
+              alertname: 'database_table_index_bloat',
+            }),
+          }),
+        ]),
+      });
+    });
+
+    it('does not throw and logs when the analysis query fails', async () => {
+      await build();
+      databasePerformanceService.getUnusedIndexes.mockRejectedValue(
+        new Error('db down'),
+      );
+
+      await expect(service.checkIndexHealth()).resolves.toBeUndefined();
+      expect(alertService.handleAlert).not.toHaveBeenCalled();
     });
   });
 });
