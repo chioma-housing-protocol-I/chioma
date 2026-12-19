@@ -1,5 +1,7 @@
 # Data Model
 
+For a table-oriented reference, see [Database Schema Reference](database-schema.md).
+
 The full entity-relationship diagram is generated from TypeORM decorators into [`data-model.er.mmd`](data-model.er.mmd) (Mermaid). Regenerate after changing any `*.entity.ts`:
 
 ```bash

@@ -87,7 +87,6 @@ export function RootLayoutClient({
               {/* Page content - individual pages provide their own #main-content landmark */}
               {children}
               <MobileBottomNav />
-
               <ModalManager />
               <OfflineIndicator />
               <ToastProvider />
