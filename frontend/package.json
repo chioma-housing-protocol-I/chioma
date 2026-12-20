@@ -7,6 +7,7 @@
     "build": "next build",
     "analyze": "cross-env ANALYZE=true next build",
     "size:check": "node scripts/check-bundle-size.js",
+    "perf:profile": "node scripts/profile-performance.js",
     "perf:budget": "lhci autorun",
     "start": "next start",
     "lint": "eslint .",

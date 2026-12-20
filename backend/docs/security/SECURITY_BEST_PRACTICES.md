@@ -65,7 +65,7 @@ Security is implemented at multiple layers:
 
 - Enforce rate limiting on all endpoints, with stricter limits on auth-related routes.
 - Apply CSRF protection for state-changing requests using double-submit cookie pattern.
-- Set security headers via Helmet: `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`.
+- Set security headers via Helmet: `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and the `Cross-Origin-*` isolation headers.
 - Limit request body size (1 MB default for JSON/URL-encoded payloads).
 - Validate and sanitize webhook payloads using signature verification where providers support it.
 

@@ -10,6 +10,13 @@ import { ConfigService } from '@nestjs/config';
 /** Swagger UI's bundled assets need inline/eval scripts and styles to render. */
 const DOCS_PATH_PREFIX = '/api/docs';
 
+/**
+ * Denies browser features the API has no use for. Kept in sync with the
+ * frontend policy in `frontend/next.config.ts`.
+ */
+const PERMISSIONS_POLICY =
+  'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
+
 @Injectable()
 export class SecurityHeadersMiddleware implements NestMiddleware {
   private readonly strictMiddleware: ReturnType<typeof helmet>;
@@ -132,6 +139,9 @@ export class SecurityHeadersMiddleware implements NestMiddleware {
   private setRequiredHeaders(res: Response): void {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Helmet v7 no longer emits Permissions-Policy, so set it explicitly. The
+    // API renders no browser UI, so deny every powerful feature by default.
+    res.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
     const preload = this.isProduction ? '; preload' : '';
     res.setHeader(
       'Strict-Transport-Security',
