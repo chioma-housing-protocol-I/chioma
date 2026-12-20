@@ -13,14 +13,20 @@ declare module 'speakeasy' {
     options?: GenerateSecretOptions,
   ): GenerateSecretResult;
 
-  export namespace totp {
-    export interface VerifyOptions {
+  export interface TotpGenerateOptions {
+    secret: string;
+    encoding?: string;
+  }
+
+  export interface TotpFn {
+    (options: TotpGenerateOptions): string;
+    verify(options: {
       secret: string;
       encoding: string;
       token: string;
       window?: number;
-    }
-
-    export function verify(options: VerifyOptions): boolean;
+    }): boolean;
   }
+
+  export const totp: TotpFn;
 }
