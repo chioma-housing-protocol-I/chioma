@@ -33,6 +33,15 @@ infrastructure), social engineering, physical attacks.
 
 ---
 
+## Compliance & Standards
+
+Our controls are mapped to the [OWASP Top 10 (2021)](docs/OWASP_TOP_10.md). Each category
+links to the implementing files, and a backend test
+(`backend/src/modules/security/owasp-checklist.spec.ts`) fails if a mapped control is
+removed, so the checklist stays in sync with the code.
+
+---
+
 ## Reporting a Vulnerability
 
 **Please do NOT open a public GitHub issue for security vulnerabilities.** Public disclosure

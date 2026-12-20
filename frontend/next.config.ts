@@ -45,8 +45,16 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=()',
+            value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
           },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+          { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+          // Reduces DNS-prefetch leakage; mirrors the backend Helmet default.
+          { key: 'X-DNS-Prefetch-Control', value: 'off' },
+          // Explicitly disable the legacy, bug-prone XSS auditor.
+          { key: 'X-XSS-Protection', value: '0' },
+          { key: 'Origin-Agent-Cluster', value: '?1' },
         ],
       },
       {

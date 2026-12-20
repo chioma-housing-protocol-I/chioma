@@ -182,6 +182,13 @@ describe('CORS and Security Headers Integration (e2e)', () => {
         'strict-origin-when-cross-origin',
       );
     });
+
+    it('should include Permissions-Policy header denying powerful features', async () => {
+      const response = await request(app.getHttpServer()).get('/').expect(200);
+
+      expect(response.headers['permissions-policy']).toContain('camera=()');
+      expect(response.headers['permissions-policy']).toContain('geolocation=()');
+    });
   });
 
   describe('Content Security Policy (CSP)', () => {

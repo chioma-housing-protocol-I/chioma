@@ -11,6 +11,9 @@ things and run at different build stages (#2079).
 - **Check:** `pnpm run build && pnpm run size:check`
   (`scripts/check-bundle-size.js`), which reads Next's Turbopack build
   diagnostics and fails CI (exit code 1) if any route exceeds `maxKB`.
+- **Finding the bottleneck:** once a route is over budget, run
+  `pnpm run perf:profile` to rank the heaviest routes and chunks — see
+  [PERFORMANCE_PROFILING.md](./PERFORMANCE_PROFILING.md).
 
 ## Core Web Vitals
 

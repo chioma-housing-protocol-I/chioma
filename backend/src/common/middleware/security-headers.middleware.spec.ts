@@ -152,6 +152,27 @@ describe('SecurityHeadersMiddleware', () => {
     );
   });
 
+  it('sets Permissions-Policy even when CSP is disabled', async () => {
+    const mw = await buildMiddleware({ SECURITY_CSP_ENABLED: 'false' });
+    const headers = new Map<string, string>();
+    const req = { path: '/api/payments' } as Request;
+    const res = {
+      setHeader: jest.fn((name: string, value: string) => {
+        headers.set(name.toLowerCase(), value);
+      }),
+      getHeader: jest.fn((name: string) => headers.get(name.toLowerCase())),
+      removeHeader: jest.fn(),
+    } as unknown as Response;
+
+    await new Promise<void>((resolve) => {
+      mw.use(req, res, (() => resolve()) as NextFunction);
+    });
+
+    expect(headers.get('permissions-policy')).toBe(
+      'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    );
+  });
+
   it('omits CSP entirely when SECURITY_CSP_ENABLED=false', async () => {
     const mw = await buildMiddleware({ SECURITY_CSP_ENABLED: 'false' });
     const req = { path: '/api/payments' } as Request;
