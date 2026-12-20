@@ -9,10 +9,12 @@ import { ChatRoom } from './entities/chat-room.entity';
 import { Participant } from './entities/participant.entity';
 import { MessageRead } from './entities/message-read.entity';
 import { CacheService } from '../../common/cache/cache.service';
+import { EncryptionModule } from '../../common/services/encryption.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Message, ChatRoom, Participant, MessageRead]),
+    EncryptionModule,
   ],
   controllers: [MessagingController],
   providers: [
