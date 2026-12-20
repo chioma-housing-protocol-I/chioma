@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, MoreThan } from 'typeorm';
 import { Message } from './entities/message.entity';
@@ -8,9 +8,12 @@ import { MessageRead } from './entities/message-read.entity';
 import { v4 as uuid } from 'uuid';
 import { PaginationUtils } from '../../common/utils';
 import { UnreadCountResponseDto } from './dto/unread-count-response.dto';
+import { EncryptionService } from '../../common/services/encryption.service';
 
 @Injectable()
 export class MessagingService {
+  private readonly logger = new Logger(MessagingService.name);
+
   constructor(
     @InjectRepository(Message)
     private messageRepository: Repository<Message>,
@@ -20,7 +23,37 @@ export class MessagingService {
     private participantRepository: Repository<Participant>,
     @InjectRepository(MessageRead)
     private messageReadRepository: Repository<MessageRead>,
+    private encryptionService: EncryptionService,
   ) {}
+
+  /**
+   * Message content is encrypted at rest (AES-256-GCM, the project's shared
+   * EncryptionService) so a database dump, backup, or read-replica compromise
+   * never exposes conversation content in plaintext (#2284). This is
+   * encryption-AT-REST, not true end-to-end encryption: the server still
+   * holds the key and can decrypt, same trust model as this codebase's
+   * existing MfaService.secretKey / Stellar key encryption. Genuine E2E —
+   * where only the sender/receiver ever hold the decryption key and the
+   * server never sees plaintext at all — needs client-side key generation
+   * and a key-exchange protocol between participants, which is a frontend +
+   * protocol design effort out of scope for this change; left as a follow-up.
+   */
+  private async decryptMessage(message: Message): Promise<Message> {
+    try {
+      message.content = await this.encryptionService.decrypt(message.content);
+    } catch {
+      // Not ciphertext we can decrypt — most likely a pre-encryption legacy
+      // row. Leave content as-is rather than failing the whole read.
+      this.logger.warn(
+        `Message ${message.id} content was not valid ciphertext; returning as stored`,
+      );
+    }
+    return message;
+  }
+
+  private async decryptMessages(messages: Message[]): Promise<Message[]> {
+    return Promise.all(messages.map((m) => this.decryptMessage(m)));
+  }
 
   // ── Legacy ───────────────────────────────────────────────────────────────
 
@@ -30,8 +63,19 @@ export class MessagingService {
         'saveMessage expects a single message object, not an array',
       );
     }
-    const message = this.messageRepository.create(data);
-    return this.messageRepository.save(message) as unknown as Promise<Message>;
+    const plainContent: string = data.content;
+    const encryptedContent = await this.encryptionService.encrypt(plainContent);
+    const message = this.messageRepository.create({
+      ...data,
+      content: encryptedContent,
+    });
+    const saved = (await this.messageRepository.save(
+      message,
+    )) as unknown as Message;
+    // Return the plaintext to the caller (e.g. the gateway emits this
+    // straight to connected clients) rather than round-tripping a decrypt.
+    saved.content = plainContent;
+    return saved;
   }
 
   async getHistory(
@@ -39,13 +83,14 @@ export class MessagingService {
     page = 1,
     limit = 20,
   ): Promise<Message[]> {
-    return this.messageRepository.find({
+    const messages = await this.messageRepository.find({
       where: { chatRoom: { chatGroupId } },
       order: { timestamp: 'ASC' },
       skip: (page - 1) * limit,
       take: limit,
       relations: ['sender', 'receiver'],
     });
+    return this.decryptMessages(messages);
   }
 
   // ── Rooms ─────────────────────────────────────────────────────────────────
@@ -71,13 +116,20 @@ export class MessagingService {
       .getRawMany<{ id: number }>();
     const roomIds = idRows.map((r) => r.id);
 
-    const data = roomIds.length
+    const rooms = roomIds.length
       ? await this.chatRoomRepository.find({
           where: { id: In(roomIds) },
           relations: ['participants', 'messages'],
           order: { id: 'DESC' },
         })
       : [];
+
+    const data = await Promise.all(
+      rooms.map(async (room) => {
+        room.messages = await this.decryptMessages(room.messages ?? []);
+        return room;
+      }),
+    );
 
     return PaginationUtils.buildPaginationResponse(data, total, page, limit);
   }
@@ -135,16 +187,22 @@ export class MessagingService {
     const senderNumericId = parseInt(senderUserId, 10);
     const recipientNumericId = parseInt(recipientUserId, 10);
 
+    const encryptedContent = await this.encryptionService.encrypt(content);
+    const sender = room.participants?.find((p) => p.userId === senderNumericId);
+    const receiver = room.participants?.find(
+      (p) => p.userId === recipientNumericId,
+    );
     const message = this.messageRepository.create({
       senderId: senderNumericId,
       receiverId: recipientNumericId,
-      content,
+      content: encryptedContent,
       chatRoom: room,
-      sender: room.participants?.find((p) => p.userId === senderNumericId),
-      receiver: room.participants?.find((p) => p.userId === recipientNumericId),
+      ...(sender !== undefined && { sender }),
+      ...(receiver !== undefined && { receiver }),
     });
 
     const saved = await this.messageRepository.save(message);
+    saved.content = content;
     return { room, message: saved };
   }
 
@@ -153,13 +211,14 @@ export class MessagingService {
   async getMessagesForRoom(roomId: string, page = 1, limit = 50) {
     PaginationUtils.validatePagination(page, limit);
 
-    const [data, total] = await this.messageRepository.findAndCount({
+    const [rawData, total] = await this.messageRepository.findAndCount({
       where: { chatRoom: { id: parseInt(roomId, 10) } },
       order: { timestamp: 'ASC' },
       skip: PaginationUtils.calculateOffset(page, limit),
       take: limit,
       relations: ['sender'],
     });
+    const data = await this.decryptMessages(rawData);
 
     return PaginationUtils.buildPaginationResponse(data, total, page, limit);
   }

@@ -286,7 +286,9 @@ export class KycServiceError extends ExternalServiceError {
  * Rate Limiting Errors
  */
 export class RateLimitError extends BaseAppError {
-  public readonly retryAfter?: number;
+  // `| undefined` is explicit for the same exactOptionalPropertyTypes reason
+  // as BaseAppError.context above.
+  public readonly retryAfter?: number | undefined;
 
   constructor(
     message?: string,
