@@ -26,6 +26,13 @@ import {
 /** Days after a booking completes during which reviews are accepted. */
 export const DEFAULT_REVIEW_WINDOW_DAYS = 30;
 
+/** Aggregated rating information for a property or a user (landlord). */
+export interface RatingSummary {
+  average: number;
+  total: number;
+  distribution: { [star: string]: number };
+}
+
 @Injectable()
 export class ReviewsService {
   constructor(
@@ -108,6 +115,9 @@ export class ReviewsService {
     if (!reviewData.reviewerId || !reviewData.revieweeId) {
       throw new ValidationError('reviewerId and revieweeId are required');
     }
+    if (reviewData.reviewerId === reviewData.revieweeId) {
+      throw new ValidationError('Users cannot review themselves');
+    }
 
     const agreement = await this.findQualifyingAgreement(
       reviewData.reviewerId,
@@ -161,6 +171,45 @@ export class ReviewsService {
       .where('review.propertyId = :propertyId', { propertyId })
       .getRawOne();
     return avg ? parseFloat(avg) : 0;
+  }
+
+  /** Compute average, count and 1-5 star distribution from review rows. */
+  private buildRatingSummary(reviews: Review[]): RatingSummary {
+    const distribution: RatingSummary['distribution'] = {
+      '1': 0,
+      '2': 0,
+      '3': 0,
+      '4': 0,
+      '5': 0,
+    };
+    let sum = 0;
+    for (const review of reviews) {
+      const rating = Math.trunc(Number(review.rating));
+      if (rating >= 1 && rating <= 5) {
+        distribution[String(rating)] += 1;
+        sum += rating;
+      }
+    }
+    const total = reviews.length;
+    return {
+      average: total === 0 ? 0 : Math.round((sum / total) * 10) / 10,
+      total,
+      distribution,
+    };
+  }
+
+  /** Aggregated rating summary for a property, used on listing/detail pages. */
+  async getPropertyRatingSummary(propertyId: string): Promise<RatingSummary> {
+    const reviews = await this.reviewRepository.find({ where: { propertyId } });
+    return this.buildRatingSummary(reviews);
+  }
+
+  /** Aggregated rating summary for a landlord (or any reviewed user). */
+  async getUserRatingSummary(userId: string): Promise<RatingSummary> {
+    const reviews = await this.reviewRepository.find({
+      where: { revieweeId: userId },
+    });
+    return this.buildRatingSummary(reviews);
   }
 
   async reportReview(reviewId: string): Promise<void> {

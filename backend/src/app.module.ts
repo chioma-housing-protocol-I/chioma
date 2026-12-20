@@ -39,7 +39,6 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { redisStore } from 'cache-manager-redis-yet';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { StorageModule } from './modules/storage/storage.module';
-import { DocumentModule } from './modules/documents/document.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { DeveloperModule } from './modules/developer/developer.module';
@@ -63,19 +62,23 @@ import { ReferralModule } from './modules/referral/referral.module';
 import { InquiriesModule } from './modules/inquiries/inquiries.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { DocumentsModule } from './modules/documents/documents.module';
+import { FinancialReportingModule } from './modules/financial-reporting/financial-reporting.module';
 import { LockModule } from './common/lock';
 import { IdempotencyModule } from './common/idempotency';
 import { ResilienceModule } from './common/resilience';
+import { ConcurrencyModule } from './common/concurrency';
 import { FraudModule } from './modules/fraud/fraud.module';
 import { TransactionModule } from './modules/transactions/transaction.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { ApiVersionModule } from './common/api-versioning/api-version.module';
 import { ResponseTimeInterceptor } from './common/interceptors/response-time.interceptor';
+import { MetricsInterceptor } from './common/metrics.interceptor';
 import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
 import { DatabaseTimeoutInterceptor } from './common/database.interceptor';
 import { DeprecationInterceptor } from './common/interceptors/deprecation.interceptor';
 import { ReadReplicaInterceptor } from './common/interceptors/read-replica.interceptor';
 import { FieldFilteringInterceptor } from './common/interceptors/field-filtering.interceptor';
+import { ContentNegotiationInterceptor } from './common/interceptors/content-negotiation.interceptor';
 import { DatabaseBackpressureService } from './database/database-backpressure.service';
 import { DatabaseBackpressureInterceptor } from './database/database-backpressure.interceptor';
 import { createDatabaseConnectionOptions } from './database/database-config';
@@ -117,6 +120,7 @@ const appLogger = new Logger('AppModule');
     LockModule,
     IdempotencyModule,
     ResilienceModule,
+    ConcurrencyModule,
     RbacModule,
     CertificatePinningModule,
     OpenApiDocumentRegistryModule,
@@ -274,7 +278,6 @@ const appLogger = new Logger('AppModule');
     SecurityModule,
     I18nModule,
     StorageModule,
-    DocumentModule,
     ReviewsModule,
     FeedbackModule,
     DeveloperModule,
@@ -290,6 +293,7 @@ const appLogger = new Logger('AppModule');
     InquiriesModule,
     AnalyticsModule,
     DocumentsModule,
+    FinancialReportingModule,
     FavoritesNotificationsBatchModule,
     require('./modules/database-performance/database-performance.module')
       .DatabasePerformanceModule,
@@ -321,6 +325,11 @@ const appLogger = new Logger('AppModule');
       useClass: AllExceptionsFilter,
     },
     DatabaseBackpressureService,
+    // Registered first so it formats the response after all other mapping.
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: ContentNegotiationInterceptor,
+    },
     {
       provide: APP_INTERCEPTOR,
       useClass: DatabaseBackpressureInterceptor,
@@ -328,6 +337,10 @@ const appLogger = new Logger('AppModule');
     {
       provide: APP_INTERCEPTOR,
       useClass: ResponseTimeInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: MetricsInterceptor,
     },
     {
       provide: APP_INTERCEPTOR,

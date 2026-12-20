@@ -38,7 +38,7 @@ describe('LoggerMiddleware', () => {
     const result = sanitizeBody(input);
 
     expect(result).toEqual({
-      email: 'test@example.com',
+      email: 'tes***@example.com',
       password: '[REDACTED]',
       token: '[REDACTED]',
       nested: {
@@ -223,7 +223,7 @@ describe('LoggerMiddleware', () => {
     });
 
     expect(result).toEqual({
-      email: 'test@example.com',
+      email: 'tes***@example.com',
       accessToken: '[REDACTED]',
       refreshToken: '[REDACTED]',
       apiKey: '[REDACTED]',
@@ -277,7 +277,7 @@ describe('LoggerMiddleware', () => {
         http: expect.objectContaining({
           responseBody: {
             accessToken: '[REDACTED]',
-            user: { email: 'test@example.com', password: '[REDACTED]' },
+            user: { email: 'tes***@example.com', password: '[REDACTED]' },
           },
         }),
       }),

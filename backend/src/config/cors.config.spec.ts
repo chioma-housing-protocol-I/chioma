@@ -2,6 +2,8 @@ import {
   getCorsConfig,
   parseCorsOrigins,
   validateCorsConfig,
+  corsRejectionHandler,
+  CorsOriginRejectedError,
 } from './cors.config';
 
 describe('CORS configuration validation (#2181)', () => {
@@ -61,6 +63,44 @@ describe('CORS configuration validation (#2181)', () => {
 
     expect(callback).toHaveBeenNthCalledWith(1, null, true);
     expect(callback).toHaveBeenNthCalledWith(2, null, true);
-    expect(callback).toHaveBeenNthCalledWith(3, expect.any(Error));
+    expect(callback).toHaveBeenNthCalledWith(3, expect.any(CorsOriginRejectedError));
+  });
+
+  describe('corsRejectionHandler', () => {
+    const buildResponse = () => {
+      const res: { status: jest.Mock; json: jest.Mock } = {
+        status: jest.fn(),
+        json: jest.fn(),
+      };
+      res.status.mockReturnValue(res);
+      return res;
+    };
+
+    it('responds 403 for a rejected CORS origin', () => {
+      const res = buildResponse();
+      const next = jest.fn();
+      const err = new CorsOriginRejectedError('https://evil.test', [
+        'https://app.example.com',
+      ]);
+
+      corsRejectionHandler(err, {} as never, res as never, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ statusCode: 403 }),
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('forwards any other error to next() unchanged', () => {
+      const res = buildResponse();
+      const next = jest.fn();
+      const err = new Error('unrelated failure');
+
+      corsRejectionHandler(err, {} as never, res as never, next);
+
+      expect(res.status).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith(err);
+    });
   });
 });

@@ -103,4 +103,63 @@ describe('OAuth2ClientService', () => {
       service.revokeToken(OAuth2Provider.GOOGLE, 'token-to-revoke'),
     ).resolves.toBeUndefined();
   });
+
+  describe('per-provider configuration (#2282)', () => {
+    it('registers Discord even though only the shared vars are configured', () => {
+      expect(() =>
+        service.getProviderConfig(OAuth2Provider.DISCORD),
+      ).not.toThrow();
+      expect(service.getProviderConfig(OAuth2Provider.DISCORD).baseUrl).toBe(
+        baseUrl,
+      );
+    });
+
+    it('lets a provider-specific env var override the shared one, without affecting other providers', async () => {
+      const googleUrl = 'https://mock-google.test';
+      const configWithGoogleOverride = {
+        get: jest.fn((key: string) => {
+          const values: Record<string, string> = {
+            OAUTH2_PROVIDER_URL: baseUrl,
+            OAUTH2_CLIENT_ID: 'test-client',
+            OAUTH2_CLIENT_SECRET: 'test-secret',
+            OAUTH2_REDIRECT_URI: 'http://localhost/callback',
+            OAUTH2_GOOGLE_PROVIDER_URL: googleUrl,
+            OAUTH2_GOOGLE_CLIENT_ID: 'google-client',
+            OAUTH2_GOOGLE_CLIENT_SECRET: 'google-secret',
+          };
+          return values[key];
+        }),
+      };
+
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          OAuth2ClientService,
+          { provide: ConfigService, useValue: configWithGoogleOverride },
+          {
+            provide: CertificatePinningService,
+            useValue: {
+              getHttpsAgentForUrl: jest.fn(() => undefined),
+              getHttpsAgent: jest.fn(() => undefined),
+            },
+          },
+        ],
+      }).compile();
+      const overriddenService =
+        module.get<OAuth2ClientService>(OAuth2ClientService);
+
+      const googleConfig = overriddenService.getProviderConfig(
+        OAuth2Provider.GOOGLE,
+      );
+      expect(googleConfig.baseUrl).toBe(googleUrl);
+      expect(googleConfig.clientId).toBe('google-client');
+
+      // GitHub has no override of its own, so it still falls back to the
+      // shared vars — proving Google's override is isolated to Google.
+      const githubConfig = overriddenService.getProviderConfig(
+        OAuth2Provider.GITHUB,
+      );
+      expect(githubConfig.baseUrl).toBe(baseUrl);
+      expect(githubConfig.clientId).toBe('test-client');
+    });
+  });
 });

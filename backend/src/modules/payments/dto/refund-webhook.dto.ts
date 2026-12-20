@@ -1,5 +1,15 @@
 import { BadRequestException } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { z } from 'zod';
 
 /**
@@ -57,39 +67,75 @@ export function parseRefundWebhookDto(value: unknown): RefundWebhookPayload {
 }
 
 /**
- * Nest/Swagger DTO for refund webhooks.
+ * Nest/Swagger DTO for refund webhooks. Its decorators mirror
+ * `refundWebhookSchema` so the global ValidationPipe (whitelist +
+ * forbidNonWhitelisted) doesn't strip/reject these fields before
+ * `parseRefundWebhookDto` runs its Zod re-validation.
  */
 export class RefundWebhookDto {
   @ApiProperty({ example: 'refund.completed' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
   eventType: string;
 
   @ApiProperty({ example: '0f7b87dd-c76d-4f24-a4d6-8c0dc5ad5a6d' })
+  @IsUUID()
   idempotencyKey: string;
 
   @ApiProperty({ example: '2026-09-25T06:30:00.000Z' })
+  @IsISO8601()
   timestamp: string;
 
   @ApiPropertyOptional({ example: 'pay_abc123' })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
   paymentId?: string;
 
   @ApiPropertyOptional({ example: 'ref_xyz' })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
   referenceNumber?: string;
 
   @ApiPropertyOptional({ example: 're_456' })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
   refundId?: string;
 
   @ApiPropertyOptional({ example: 50.0 })
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
   amount?: number;
 
   @ApiPropertyOptional({ example: 'USD' })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(10)
   currency?: string;
 
   @ApiProperty({ example: 'completed' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
   status: string;
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
   reason?: string;
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
   error?: string;
 }

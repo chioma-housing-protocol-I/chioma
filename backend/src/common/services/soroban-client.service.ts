@@ -4,12 +4,11 @@ import {
   OnModuleInit,
   BadRequestException,
   InternalServerErrorException,
-  Inject,
-  Optional,
-  OnModuleInit,
   Controller,
   Get,
   HttpStatus,
+  Inject,
+  Optional,
   Res,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -24,11 +23,7 @@ import {
   BASE_FEE,
   Account,
 } from '@stellar/stellar-sdk';
-import {
-  waitForSorobanTransactionSuccess,
-  SorobanTransactionFailedError,
-  SorobanTransactionTimeoutError,
-} from '../../modules/stellar/services/soroban-transaction-poller';
+import { BlockchainConnectionError } from '../errors/domain-errors';
 import { waitForSorobanTransactionSuccess } from '../../modules/stellar/services/soroban-transaction-poller';
 import {
   classifySorobanError,
@@ -42,40 +37,9 @@ import {
 /** Max failed transactions kept in the in-memory dead-letter store. */
 const MAX_DEAD_LETTERS = 500;
 
-// ── Connection probe constants ────────────────────────────────────────────────
+// ── Connection state ─────────────────────────────────────────────────────────
 
-/** Maximum number of attempts during the startup connection probe. */
-const PROBE_MAX_ATTEMPTS = 5;
-
-/** Initial backoff delay in ms — doubles on each retry (capped at MAX_DELAY). */
-const PROBE_INITIAL_DELAY_MS = 1_000;
-
-/** Hard ceiling on any single retry wait. */
-const PROBE_MAX_DELAY_MS = 16_000;
-
-/** Backoff multiplier (exponential). */
-const PROBE_BACKOFF_MULTIPLIER = 2;
-
-// ── Transaction submission constants ─────────────────────────────────────────
-
-/** Number of submission attempts before giving up. */
-const TX_MAX_ATTEMPTS = 5;
-
-/** Initial backoff delay in ms for transaction retries. */
-const TX_INITIAL_BACKOFF_MS = 1_000;
-
-/** Backoff multiplier for transaction retries (exponential). */
-const TX_BACKOFF_MULTIPLIER = 2;
-
-/** Hard ceiling on any single transaction retry wait. */
-const TX_MAX_BACKOFF_MS = 30_000;
-
-// ── Connection status ─────────────────────────────────────────────────────────
-
-export type SorobanConnectionStatus =
-  | 'connected' // probe succeeded at startup
-  | 'disconnected' // probe failed after all retries
-  | 'not-configured'; // SOROBAN_RPC_URL / CHIOMA_CONTRACT_ID absent
+export type SorobanConnectionStatus = 'connected' | 'disconnected';
 
 export interface SorobanConnectionState {
   status: SorobanConnectionStatus;
@@ -91,43 +55,11 @@ export interface SorobanConnectionState {
   probeAttempts: number;
 }
 
-/**
- * Classifies a Soroban submission/polling error as retriable (transient network
- * issue) or permanent (validation / contract logic failure).
- *
- * Permanent errors should NOT be retried — they will always fail with the same
- * inputs. Transient errors are worth retrying with backoff.
- */
-export function isSorobanTransientError(error: unknown): boolean {
-  // Explicit permanent failure from the polling layer
-  if (error instanceof SorobanTransactionFailedError) return false;
-
-  if (error instanceof BadRequestException) {
-    const response = (error as BadRequestException).getResponse();
-    const message = JSON.stringify(response).toLowerCase();
-    // Validation / contract errors are permanent
-    if (
-      message.includes('invalid') ||
-      message.includes('validation') ||
-      message.includes('simulation failed')
-    ) {
-      return false;
-    }
-  }
-
-  if (error instanceof Error) {
-    const msg = error.message.toLowerCase();
-    // Permanent contract-level rejections
-    if (
-      msg.includes('failed to submit transaction') &&
-      msg.includes('invalid')
-    ) {
-      return false;
-    }
-  }
-
-  // Timeout, network, rate-limit errors are all transient
-  return true;
+/** Payload returned by the `/health/soroban` endpoint. */
+export interface SorobanHealthResult {
+  status: 'up' | 'down';
+  rpcUrl: string;
+  error?: string;
 }
 
 @Injectable()
@@ -137,16 +69,16 @@ export class SorobanClientService implements OnModuleInit {
   private readonly rpcUrl: string;
   private readonly contractId: string;
   private readonly networkPassphrase: string;
-  private readonly rpcUrl: string;
+  private readonly connectAttempts: number;
+  private readonly connectBaseDelayMs: number;
 
   private connectionState: SorobanConnectionState;
 
-  constructor(private configService: ConfigService) {
   /** Recent failed transactions, newest last (bounded in-memory DLQ). */
   private readonly deadLetters: SorobanDeadLetterEntry[] = [];
 
   constructor(
-    private configService: ConfigService,
+    private readonly configService: ConfigService,
     @Optional()
     @Inject(SOROBAN_DEAD_LETTER_HANDLER)
     private readonly deadLetterHandler?: SorobanDeadLetterHandler,
@@ -183,75 +115,47 @@ export class SorobanClientService implements OnModuleInit {
   /**
    * NestJS lifecycle hook — runs once after all providers are wired.
    *
-   * Probes the Soroban RPC endpoint with exponential backoff. On success the
-   * service is marked `connected` and startup proceeds normally. On exhausted
-   * retries the state is set to `disconnected` but the application is still
-   * allowed to boot so that non-blockchain request paths keep working; the
-   * `/health` endpoint will surface the failure as a `warning`.
-   *
-   * The deliberate non-fatal stance matches the existing `stellar: 'degraded'`
-   * policy: Soroban writes are queued and retried by background jobs, so an
-   * RPC outage at boot time should not kill the pod.
+   * Probes the Soroban RPC endpoint with exponential backoff. Unit-test
+   * environments (`NODE_ENV=test`) skip the live probe so specs never touch
+   * the network. In real environments, exhausted retries fail the boot with
+   * a `BlockchainConnectionError`: on-chain features are core to this
+   * service, so starting silently degraded would hide the outage.
    */
   async onModuleInit(): Promise<void> {
-    this.logger.log(
-      `[STARTUP] Probing Soroban RPC at ${this.rpcUrl} ` +
-        `(max ${PROBE_MAX_ATTEMPTS} attempts)…`,
-    );
+    if (process.env.NODE_ENV === 'test') {
+      this.connectionState = {
+        ...this.connectionState,
+        failureReason: 'Startup probe skipped in test environment',
+      };
+      return;
+    }
 
     let lastError: Error | null = null;
     let attempts = 0;
 
-    for (let attempt = 0; attempt < PROBE_MAX_ATTEMPTS; attempt++) {
-      attempts = attempt + 1;
+    for (let attempt = 1; attempt <= this.connectAttempts; attempt++) {
+      attempts = attempt;
 
-      if (attempt > 0) {
-        const delayMs = this.calcBackoff(attempt);
-        this.logger.warn(
-          `[STARTUP] Soroban probe attempt ${attempts}/${PROBE_MAX_ATTEMPTS} ` +
-            `— retrying in ${delayMs}ms`,
-        );
-        await this.sleep(delayMs);
+      if (attempt > 1) {
+        await this.sleep(this.calcBackoff(attempt));
       }
 
       try {
-        const health = await this.server.getHealth();
-
-        // getHealth() resolves to { status: 'healthy' } on a live node.
-        if (health?.status !== 'healthy') {
-          throw new Error(
-            `Unexpected health status from Soroban RPC: "${health?.status}"`,
-          );
-        }
-
-        // Grab the latest ledger so the health indicator can report it.
-        const latestLedger = await this.server.getLatestLedger();
-
-        this.connectionState = {
-          status: 'connected',
-          rpcUrl: this.rpcUrl,
-          latestLedger: latestLedger?.sequence ?? null,
-          failureReason: null,
-          lastConnectedAt: new Date().toISOString(),
-          probeAttempts: attempts,
-        };
-
+        await this.assertRpcHealthy();
+        this.markConnected(attempts);
         this.logger.log(
-          `[STARTUP] Soroban RPC connected on attempt ${attempts}/${PROBE_MAX_ATTEMPTS}. ` +
-            `Latest ledger: ${latestLedger?.sequence ?? 'unknown'}`,
+          `Soroban RPC connected on attempt ${attempts}/${this.connectAttempts}`,
         );
         return;
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
         this.logger.warn(
-          `[STARTUP] Soroban probe attempt ${attempts}/${PROBE_MAX_ATTEMPTS} failed: ` +
+          `Soroban probe attempt ${attempts}/${this.connectAttempts} failed: ` +
             lastError.message,
         );
       }
     }
 
-    // All retries exhausted — log loudly but do not throw; service boots in
-    // degraded mode and the health check surfaces the failure.
     const reason =
       lastError?.message ?? 'unknown error after all probe attempts';
 
@@ -264,57 +168,32 @@ export class SorobanClientService implements OnModuleInit {
       probeAttempts: attempts,
     };
 
-    this.logger.error(
-      `[STARTUP] Soroban RPC unreachable after ${PROBE_MAX_ATTEMPTS} attempts. ` +
-        `Last error: ${reason}. ` +
-        'Application will start in degraded mode; blockchain calls will fail ' +
-        'until the RPC node is reachable.',
+    throw new BlockchainConnectionError(
+      `Soroban RPC at ${this.rpcUrl} unreachable after ${attempts} attempts: ${reason}`,
     );
   }
 
   // ── Connection status accessors ────────────────────────────────────────────
 
-  /**
-   * Returns true only when the startup probe (or the most recent
-   * `checkConnection()` call) succeeded.
-   */
+  /** True only when the startup probe (or last `checkConnection()`) succeeded. */
   isConnected(): boolean {
     return this.connectionState.status === 'connected';
   }
 
-  /**
-   * Returns the full connection state snapshot — safe to include in
-   * health-check payloads (contains no secrets).
-   */
+  /** Full connection state snapshot — safe for health-check payloads. */
   getConnectionStatus(): SorobanConnectionState {
     return { ...this.connectionState };
   }
 
   /**
    * Performs a live probe against the Soroban RPC right now and updates the
-   * stored connection state.  Used by `SorobanHealthIndicator` on every
-   * `/health` poll so the indicator reflects the current reachability, not
-   * just the startup result.
+   * stored connection state. Used by `SorobanHealthIndicator` on every
+   * `/health` poll so the indicator reflects current reachability.
    */
   async checkConnection(): Promise<SorobanConnectionState> {
     try {
-      const health = await this.server.getHealth();
-
-      if (health?.status !== 'healthy') {
-        throw new Error(
-          `Unexpected health status from Soroban RPC: "${health?.status}"`,
-        );
-      }
-
-      const latestLedger = await this.server.getLatestLedger();
-
-      this.connectionState = {
-        ...this.connectionState,
-        status: 'connected',
-        latestLedger: latestLedger?.sequence ?? null,
-        failureReason: null,
-        lastConnectedAt: new Date().toISOString(),
-      };
+      await this.assertRpcHealthy();
+      this.markConnected((this.connectionState.probeAttempts ?? 0) + 1);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
 
@@ -327,6 +206,18 @@ export class SorobanClientService implements OnModuleInit {
     }
 
     return this.getConnectionStatus();
+  }
+
+  /** Result served by the dedicated `/health/soroban` endpoint. */
+  async checkHealth(): Promise<SorobanHealthResult> {
+    try {
+      await this.assertRpcHealthy();
+      this.markConnected((this.connectionState.probeAttempts ?? 0) + 1);
+      return { status: 'up', rpcUrl: this.rpcUrl };
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      return { status: 'down', rpcUrl: this.rpcUrl, error: reason };
+    }
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
@@ -358,7 +249,7 @@ export class SorobanClientService implements OnModuleInit {
   }
 
   async getAccount(publicKey: string): Promise<Account> {
-    return await this.server.getAccount(publicKey);
+    return this.server.getAccount(publicKey);
   }
 
   getContract(): Contract {
@@ -376,7 +267,7 @@ export class SorobanClientService implements OnModuleInit {
   async simulateTransaction(
     transaction: ReturnType<TransactionBuilder['build']>,
   ): Promise<SorobanRpc.Api.SimulateTransactionResponse> {
-    return await this.server.simulateTransaction(transaction);
+    return this.server.simulateTransaction(transaction);
   }
 
   ensureContractId(): void {
@@ -393,34 +284,6 @@ export class SorobanClientService implements OnModuleInit {
   }
 
   /**
-   * Submits a transaction to Soroban with exponential backoff retry.
-   *
-   * - Simulates first to catch permanent validation errors early (no retry).
-   * - Distinguishes transient (network/timeout) from permanent (validation)
-   *   errors via `isSorobanTransientError`.
-   * - Polls for transaction confirmation after submission using
-   *   `waitForSorobanTransactionSuccess`.
-   * - Throws immediately on permanent errors to avoid wasting retry budget.
-   *
-   * @param transaction - Built (but unsigned) transaction
-   * @param signerKeypair - Keypair to sign with
-   * @returns Confirmed transaction hash
-    return this.server.getAccount(publicKey);
-  }
-
-  getContract(): Contract {
-    this.ensureContractId();
-    return new Contract(this.contractId);
-  }
-
-  createTransactionBuilder(account: Account): TransactionBuilder {
-    return new TransactionBuilder(account, {
-      fee: BASE_FEE,
-      networkPassphrase: this.networkPassphrase,
-    });
-  }
-
-  /**
    * Simulate, sign, submit and poll a Soroban transaction.
    *
    * - Retries retriable failures (network/RPC/timeout) with exponential
@@ -432,33 +295,17 @@ export class SorobanClientService implements OnModuleInit {
   async submitTransaction(
     transaction: ReturnType<TransactionBuilder['build']>,
     signerKeypair: Keypair,
-  ): Promise<string> {
-    let lastError: unknown;
-
-    for (let attempt = 1; attempt <= TX_MAX_ATTEMPTS; attempt++) {
-      try {
-        // Simulate first — catches contract/validation failures before sending
-        const simulateResponse =
-          await this.server.simulateTransaction(transaction);
-
-        if (SorobanRpc.Api.isSimulationError(simulateResponse)) {
-          // Simulation errors are always permanent — bail immediately
-          throw new BadRequestException(
-            `Transaction simulation failed: ${simulateResponse.error}`,
-          );
-        }
-
-        if (!SorobanRpc.Api.isSimulationSuccess(simulateResponse)) {
-          throw new BadRequestException('Transaction simulation did not succeed');
     operation = 'soroban_tx',
   ): Promise<string> {
     const maxAttempts = this.getMaxRetries();
+    let lastError: unknown;
     let txHash: string | undefined;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         const simulateResponse =
           await this.server.simulateTransaction(transaction);
+
         if (SorobanRpc.Api.isSimulationError(simulateResponse)) {
           throw new SorobanSubmissionError(
             `Transaction simulation failed: ${simulateResponse.error}`,
@@ -480,20 +327,8 @@ export class SorobanClientService implements OnModuleInit {
 
         const sendResponse = await this.server.sendTransaction(preparedTx);
 
-        if (sendResponse.status === 'ERROR') {
-          throw new BadRequestException(
-            `Failed to submit transaction: ${JSON.stringify(sendResponse.errorResult)}`,
-          );
-        }
-
-        const txHash = sendResponse.hash;
-
-        this.logger.log(
-          `[attempt ${attempt}/${TX_MAX_ATTEMPTS}] Transaction submitted: ${txHash}`,
-        );
-
-        // Poll for confirmation with its own exponential backoff
         txHash = sendResponse.hash;
+
         if (sendResponse.status === 'ERROR') {
           const detail = JSON.stringify(sendResponse.errorResult ?? '');
           throw new SorobanSubmissionError(
@@ -516,70 +351,16 @@ export class SorobanClientService implements OnModuleInit {
           this.configService,
         );
 
-        this.logger.log(`Transaction confirmed: ${txHash}`);
-        return txHash;
-      } catch (error) {
-        lastError = error;
-
-        // SorobanTransactionFailedError = on-chain execution failure — permanent
-        if (error instanceof SorobanTransactionFailedError) {
-          this.logger.error(
-            `Transaction permanently failed on-chain (hash: ${error.hash}, status: ${error.finalStatus ?? 'unknown'})`,
-            error.stack,
-          );
-          throw new BadRequestException(
-            `Transaction failed on-chain: ${error.hash}`,
-          );
-        }
-
-        // SorobanTransactionTimeoutError = polling timed out — transient, retry
-        if (error instanceof SorobanTransactionTimeoutError) {
-          this.logger.warn(
-            `Transaction polling timed out after ${error.attempts} attempts (hash: ${error.hash}). ` +
-              `Submission attempt ${attempt}/${TX_MAX_ATTEMPTS}.`,
-          );
-          // Fall through to retry logic below
-        } else if (!isSorobanTransientError(error)) {
-          // Permanent error (validation, contract rejection) — do not retry
-          this.logger.error(
-            `Permanent Soroban error on attempt ${attempt}/${TX_MAX_ATTEMPTS}: ` +
-              (error instanceof Error ? error.message : String(error)),
-          );
-          throw error;
-        } else {
-          this.logger.warn(
-            `Transient Soroban error on attempt ${attempt}/${TX_MAX_ATTEMPTS}: ` +
-              (error instanceof Error ? error.message : String(error)),
-          );
-        }
-
-        if (attempt < TX_MAX_ATTEMPTS) {
-          const delayMs = Math.min(
-            TX_INITIAL_BACKOFF_MS * Math.pow(TX_BACKOFF_MULTIPLIER, attempt - 1),
-            TX_MAX_BACKOFF_MS,
-          );
-          this.logger.warn(
-            `Retrying in ${delayMs}ms (attempt ${attempt + 1}/${TX_MAX_ATTEMPTS})…`,
-          );
-          await this.sleep(delayMs);
-        }
-      }
-    }
-
-    this.logger.error(
-      `Soroban transaction failed after ${TX_MAX_ATTEMPTS} attempts.`,
-      lastError instanceof Error ? lastError.stack : String(lastError),
-    );
-    throw new BadRequestException(
-      `Soroban transaction failed after ${TX_MAX_ATTEMPTS} attempts`,
-    );
         this.logger.log(
-          `[${operation}] Transaction successful: ${txHash} (attempt ${attempt}/${maxAttempts})`,
+          `[${operation}] Transaction successful: ${txHash} ` +
+            `(attempt ${attempt}/${maxAttempts})`,
         );
         return txHash;
       } catch (error) {
+        lastError = error;
         const kind = classifySorobanError(error);
         const reason = error instanceof Error ? error.message : String(error);
+
         this.logger.warn(
           `[${operation}] Attempt ${attempt}/${maxAttempts} failed ` +
             `(${kind}) tx=${txHash ?? 'n/a'}: ${reason}`,
@@ -588,7 +369,7 @@ export class SorobanClientService implements OnModuleInit {
         if (kind === 'permanent' || attempt === maxAttempts) {
           await this.recordDeadLetter({
             operation,
-            txHash,
+            ...(txHash ? { txHash } : {}),
             kind,
             reason,
             attempts: attempt,
@@ -600,7 +381,7 @@ export class SorobanClientService implements OnModuleInit {
                 ? `Soroban transaction rejected: ${reason}`
                 : `Soroban transaction failed after ${attempt} attempts: ${reason}`,
             kind,
-            txHash,
+            ...(txHash ? { txHash } : {}),
             attempts: attempt,
           });
         }
@@ -610,27 +391,11 @@ export class SorobanClientService implements OnModuleInit {
     }
 
     // Unreachable: the loop either returns or throws.
-    throw new BadRequestException('Soroban transaction failed after retries');
-  }
-
-  async simulateTransaction(
-    transaction: ReturnType<TransactionBuilder['build']>,
-  ): Promise<SorobanRpc.Api.SimulateTransactionResponse> {
-    return this.server.simulateTransaction(transaction);
-  }
-
-  ensureContractId(): void {
-    if (!this.contractId) {
-      throw new BadRequestException(
-        'On-chain features are not configured. CHIOMA_CONTRACT_ID is not set.',
-      );
-    }
-  }
-
-  verifyStellarAddress(address: string): boolean {
-    if (!address) return false;
-    const stellarAddressRegex = /^G[A-Z2-7]{55}$/;
-    return stellarAddressRegex.test(address);
+    throw new BadRequestException(
+      `Soroban transaction failed after retries: ${
+        lastError instanceof Error ? lastError.message : String(lastError)
+      }`,
+    );
   }
 
   /** Recent dead-lettered transactions (newest last) for ops inspection. */
@@ -640,8 +405,8 @@ export class SorobanClientService implements OnModuleInit {
 
   /**
    * Record a failed transaction in the in-memory dead-letter store and
-   * forward it to the optional handler. Used by callers that submit
-   * transactions outside `submitTransaction` too.
+   * forward it to the optional handler. Also usable by callers that submit
+   * transactions outside `submitTransaction`.
    */
   async recordDeadLetter(entry: SorobanDeadLetterEntry): Promise<void> {
     this.deadLetters.push(entry);
@@ -662,26 +427,56 @@ export class SorobanClientService implements OnModuleInit {
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
+  private async assertRpcHealthy(): Promise<void> {
+    const health = await this.server.getHealth();
+    if (health?.status !== 'healthy') {
+      throw new Error(
+        `Unexpected health status from Soroban RPC: "${health?.status}"`,
+      );
+    }
+  }
+
+  private markConnected(probeAttempts: number): void {
+    this.connectionState = {
+      status: 'connected',
+      rpcUrl: this.rpcUrl,
+      latestLedger: null,
+      failureReason: null,
+      lastConnectedAt: new Date().toISOString(),
+      probeAttempts,
+    };
+  }
+
   private getMaxRetries(): number {
-    const value = Number(
-      this.configService.get<string>('SOROBAN_TX_MAX_RETRIES', '5'),
-    );
-    return Number.isFinite(value) && value >= 1 ? Math.floor(value) : 5;
+    return this.readPositiveInt('SOROBAN_TX_MAX_RETRIES', 5);
   }
 
   private getNetworkPassphrase(): string {
-    const network = this.configService.get<string>('STELLAR_NETWORK', 'testnet');
+    const network = this.configService.get<string>(
+      'STELLAR_NETWORK',
+      'testnet',
+    );
     return network === 'mainnet' ? Networks.PUBLIC : Networks.TESTNET;
   }
 
   /**
-   * Exponential backoff capped at `PROBE_MAX_DELAY_MS`.
-   * Attempt index is 0-based (first retry is attempt 1).
+   * Exponential backoff based on the configured base delay, capped at 16s.
+   * `attempt` is 1-based (the wait happens before attempt N).
    */
   private calcBackoff(attempt: number): number {
     const delay =
-      PROBE_INITIAL_DELAY_MS * Math.pow(PROBE_BACKOFF_MULTIPLIER, attempt - 1);
-    return Math.min(delay, PROBE_MAX_DELAY_MS);
+      this.connectBaseDelayMs * Math.pow(2, Math.max(0, attempt - 2));
+    return Math.min(delay, 16_000);
+  }
+
+  private readPositiveInt(key: string, fallback: number): number {
+    const value = Number(this.configService.get<string>(key, ''));
+    return Number.isFinite(value) && value >= 1 ? Math.floor(value) : fallback;
+  }
+
+  private readNonNegativeInt(key: string, fallback: number): number {
+    const value = Number(this.configService.get<string>(key, ''));
+    return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
   }
 
   private sleep(ms: number): Promise<void> {

@@ -1,13 +1,22 @@
-import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+  Body,
+} from '@nestjs/common';
 import { Response } from 'express';
-import { Controller, Get, Query, UseGuards, Post, Body } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiQuery,
   ApiTags,
-  ApiResponse,
 } from '@nestjs/swagger';
+import { ExportFormat } from './dto/export-analytics.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
@@ -15,7 +24,6 @@ import { AnalyticsService } from './analytics.service';
 import { LandlordAnalyticsQueryDto } from './dto/landlord-analytics-query.dto';
 import { ExportAnalyticsDto } from './dto/export-analytics.dto';
 import { GenerateReportDto } from './dto/generate-report.dto';
-import { ExportAnalyticsDto } from './dto/export-analytics.dto';
 import { UseReplica } from '../../common/decorators/use-replica.decorator';
 
 @ApiTags('Analytics')
@@ -25,7 +33,7 @@ import { UseReplica } from '../../common/decorators/use-replica.decorator';
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 
-  @ApiResponse({ status: 200, description: 'Retrieved' })
+  @ApiOkResponse({ description: 'Retrieved landlord dashboard analytics' })
   @Get('landlord/dashboard')
   @UseReplica({
     maxStaleness: '5m',
@@ -48,6 +56,7 @@ export class AnalyticsController {
     );
   }
 
+  @ApiOkResponse({ description: 'Analytics export file stream' })
   @Get('landlord/export')
   @ApiOperation({
     summary: 'Export landlord analytics as CSV, JSON or Excel (.xlsx)',
@@ -57,9 +66,9 @@ export class AnalyticsController {
     @Query() query: ExportAnalyticsDto,
     @Res() res: Response,
   ) {
-    const file = await this.analyticsService.exportAnalytics(
+    const file = await this.analyticsService.exportAnalyticsFile(
       user.id,
-      query.format,
+      query.format ?? ExportFormat.JSON,
       query.days ?? 30,
     );
     res.setHeader('Content-Type', file.contentType);
@@ -68,7 +77,9 @@ export class AnalyticsController {
       `attachment; filename="${file.filename}"`,
     );
     res.send(file.body);
-  @ApiResponse({ status: 200, description: 'Retrieved' })
+  }
+
+  @ApiOkResponse({ description: 'Retrieved landlord platform fees summary' })
   @Get('landlord/fees-summary')
   @UseReplica({
     maxStaleness: '5m',
@@ -79,7 +90,7 @@ export class AnalyticsController {
     return this.analyticsService.getLandlordFeesSummary(user.id);
   }
 
-  @ApiResponse({ status: 200, description: 'Retrieved' })
+  @ApiOkResponse({ description: 'Retrieved overall dashboard metrics' })
   @Get('dashboard/metrics')
   @UseReplica({
     maxStaleness: '5m',
@@ -90,7 +101,7 @@ export class AnalyticsController {
     return this.analyticsService.getDashboardMetrics(user.id);
   }
 
-  @ApiResponse({ status: 200, description: 'Retrieved' })
+  @ApiOkResponse({ description: 'Retrieved payment analytics' })
   @Get('payment/analytics')
   @UseReplica({
     maxStaleness: '5m',
@@ -110,7 +121,7 @@ export class AnalyticsController {
     return this.analyticsService.getPaymentAnalytics(user.id, query.days ?? 30);
   }
 
-  @ApiResponse({ status: 200, description: 'Retrieved' })
+  @ApiOkResponse({ description: 'Retrieved user activity analytics' })
   @Get('user/activity')
   @UseReplica({
     maxStaleness: '5m',
@@ -133,7 +144,7 @@ export class AnalyticsController {
     );
   }
 
-  @ApiResponse({ status: 201, description: 'Created' })
+  @ApiCreatedResponse({ description: 'Analytics report generated' })
   @Post('reports/generate')
   @ApiOperation({ summary: 'Generate analytics report' })
   async generateReport(
@@ -143,13 +154,13 @@ export class AnalyticsController {
     return this.analyticsService.generateReport(user.id, dto);
   }
 
-  @ApiResponse({ status: 201, description: 'Created' })
+  @ApiCreatedResponse({ description: 'Analytics export generated' })
   @Post('export')
   @ApiOperation({ summary: 'Export analytics data' })
   async exportAnalytics(
     @CurrentUser() user: User,
     @Body() dto: ExportAnalyticsDto,
   ) {
-    return this.analyticsService.exportAnalytics(user.id, dto);
+    return this.analyticsService.exportAnalyticsData(user.id, dto);
   }
 }

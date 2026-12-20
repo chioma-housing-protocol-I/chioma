@@ -1,7 +1,18 @@
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { Logger } from '@nestjs/common';
+import type { Request, Response, NextFunction } from 'express';
 
 const logger = new Logger('CorsConfig');
+
+/** Thrown by the `origin` callback below when an origin is not on the whitelist. */
+export class CorsOriginRejectedError extends Error {
+  constructor(origin: string, allowedOrigins: string[]) {
+    super(
+      `Origin ${origin} is not allowed by CORS policy. Allowed origins: ${allowedOrigins.join(', ')}`,
+    );
+    this.name = 'CorsOriginRejectedError';
+  }
+}
 
 const WILDCARD_DOMAIN_PATTERN = /^(?:[a-zA-Z0-9-]+\.)+[a-zA-Z0-9-]+(?::\d+)?$/;
 
@@ -82,11 +93,7 @@ export function getCorsConfig(): CorsOptions {
         callback(null, true);
       } else {
         logger.warn(`CORS blocked request from origin: ${origin}`);
-        callback(
-          new Error(
-            `Origin ${origin} is not allowed by CORS policy. Allowed origins: ${corsOrigins.join(', ')}`,
-          ),
-        );
+        callback(new CorsOriginRejectedError(origin, corsOrigins));
       }
     },
     credentials:
@@ -161,4 +168,30 @@ export function validateCorsConfig(): void {
       }
     });
   }
+}
+
+/**
+ * The `cors` package rejects a disallowed origin by passing a
+ * `CorsOriginRejectedError` to Express's `next(err)`, which Nest's own
+ * exception filters never see (they only run inside the Nest request
+ * pipeline, not for errors raised by raw Express middleware registered via
+ * `app.enableCors`/`app.use`). Mount this immediately after
+ * `app.enableCors()` so rejected origins get an explicit 403 instead of
+ * falling through to Express's default 500 handler.
+ */
+export function corsRejectionHandler(
+  err: Error,
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (err instanceof CorsOriginRejectedError) {
+    res.status(403).json({
+      statusCode: 403,
+      error: 'Forbidden',
+      message: 'CORS policy does not allow this origin',
+    });
+    return;
+  }
+  next(err);
 }

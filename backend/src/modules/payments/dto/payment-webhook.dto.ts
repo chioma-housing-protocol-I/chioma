@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { z } from 'zod';
 
 /**
@@ -45,26 +46,47 @@ export function parsePaymentWebhookDto(value: unknown): PaymentWebhookPayload {
 }
 
 /**
- * Nest/Swagger DTO for payment webhooks. Controllers may accept this class
- * for OpenAPI; services should still call `parsePaymentWebhookDto` for
- * runtime Zod validation.
+ * Nest/Swagger DTO for payment webhooks. Controllers accept this class for
+ * OpenAPI docs; its decorators mirror `paymentWebhookSchema` so the global
+ * ValidationPipe (whitelist + forbidNonWhitelisted) doesn't strip/reject
+ * these fields before `parsePaymentWebhookDto` runs its Zod re-validation.
  */
 export class PaymentWebhookDto {
   @ApiProperty({ example: 'payment.completed' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
   eventType: string;
 
   @ApiPropertyOptional({ example: 'pay_abc123' })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
   paymentId?: string;
 
   @ApiPropertyOptional({ example: 'ref_xyz' })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
   referenceNumber?: string;
 
   @ApiProperty({ example: 'completed' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
   status: string;
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
   transactionHash?: string;
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
   error?: string;
 }

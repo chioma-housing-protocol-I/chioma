@@ -123,4 +123,8 @@ jobs:
           working-directory: contract
 
       - name: Run tests
+        env:
+          # #2258: payment-calculation fuzz tests (contracts/payment/src/tests_property.rs)
+          # read this to run 10 000 proptest cases instead of the default 256.
+          PROPTEST_CASES: '10000'
         run: cargo test --all

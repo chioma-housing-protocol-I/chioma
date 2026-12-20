@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   Query,
   Body,
@@ -46,6 +47,10 @@ import {
   ResolveIncidentDto,
   AnchorAuditLogsDto,
   DelegatePermissionDto,
+  CreateRoleDto,
+  UpdateRoleDto,
+  CreatePermissionDto,
+  UpdatePermissionDto,
 } from './dto';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
@@ -336,6 +341,110 @@ export class SecurityController {
   @ApiOperation({ summary: 'List all permissions' })
   async getPermissions() {
     return this.rbacService.findAllPermissions();
+  }
+
+  @ApiResponse({ status: 201, description: 'Created' })
+  @Post('security/rbac/roles')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a new RBAC role' })
+  @AuditLog({
+    action: AuditAction.PERMISSION_CHANGE,
+    entityType: 'Role',
+    level: AuditLevel.SECURITY,
+    includeNewValues: true,
+  })
+  async createRole(@Body() dto: CreateRoleDto) {
+    return this.rbacService.createRole(dto);
+  }
+
+  @ApiResponse({ status: 200, description: 'Updated' })
+  @Patch('security/rbac/roles/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Update a role and/or replace its permission set',
+  })
+  @AuditLog({
+    action: AuditAction.PERMISSION_CHANGE,
+    entityType: 'Role',
+    level: AuditLevel.SECURITY,
+    includeNewValues: true,
+  })
+  async updateRole(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateRoleDto,
+  ) {
+    return this.rbacService.updateRole(id, dto);
+  }
+
+  @ApiResponse({ status: 204, description: 'Deleted' })
+  @Delete('security/rbac/roles/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a custom RBAC role' })
+  @AuditLog({
+    action: AuditAction.PERMISSION_CHANGE,
+    entityType: 'Role',
+    level: AuditLevel.SECURITY,
+  })
+  async deleteRole(@Param('id', ParseUUIDPipe) id: string) {
+    await this.rbacService.deleteRole(id);
+  }
+
+  @ApiResponse({ status: 201, description: 'Created' })
+  @Post('security/rbac/permissions')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a new permission' })
+  @AuditLog({
+    action: AuditAction.PERMISSION_CHANGE,
+    entityType: 'Permission',
+    level: AuditLevel.SECURITY,
+    includeNewValues: true,
+  })
+  async createPermission(@Body() dto: CreatePermissionDto) {
+    return this.rbacService.createPermission(dto);
+  }
+
+  @ApiResponse({ status: 200, description: 'Updated' })
+  @Patch('security/rbac/permissions/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update a permission' })
+  @AuditLog({
+    action: AuditAction.PERMISSION_CHANGE,
+    entityType: 'Permission',
+    level: AuditLevel.SECURITY,
+    includeNewValues: true,
+  })
+  async updatePermission(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePermissionDto,
+  ) {
+    return this.rbacService.updatePermission(id, dto);
+  }
+
+  @ApiResponse({ status: 204, description: 'Deleted' })
+  @Delete('security/rbac/permissions/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a permission' })
+  @AuditLog({
+    action: AuditAction.PERMISSION_CHANGE,
+    entityType: 'Permission',
+    level: AuditLevel.SECURITY,
+  })
+  async deletePermission(@Param('id', ParseUUIDPipe) id: string) {
+    await this.rbacService.deletePermission(id);
   }
 
   @ApiResponse({ status: 201, description: 'Created' })

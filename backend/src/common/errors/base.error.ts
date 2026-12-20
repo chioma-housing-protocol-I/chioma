@@ -10,7 +10,10 @@ export class BaseAppError extends Error {
   public readonly statusCode: HttpStatus;
   public readonly isOperational: boolean;
   public readonly timestamp: Date;
-  public readonly context?: Record<string, unknown>;
+  // `| undefined` is explicit (not just the `?`) because exactOptionalPropertyTypes
+  // otherwise rejects assigning the optional `context` constructor param, which is
+  // itself `Record<string, unknown> | undefined`, straight through in the constructor.
+  public readonly context?: Record<string, unknown> | undefined;
 
   constructor(
     code: ErrorCode,

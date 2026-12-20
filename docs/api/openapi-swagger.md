@@ -53,3 +53,15 @@ When the backend is running, save the spec for client generation or contract tes
 ```bash
 curl -s http://localhost:3000/api/docs-json -o openapi.json
 ```
+
+## Generating a static spec without a running server (#1959)
+
+From `backend/`:
+
+```bash
+pnpm openapi:generate
+```
+
+This runs `scripts/generate-openapi.ts`, which boots the application with the test environment from `test/setup-env` and writes `backend/openapi.json`. Set `OPENAPI_OUTPUT` to write somewhere else.
+
+The script builds its own `DocumentBuilder` configuration, separate from the one in `src/main.ts`. A change to the title, description, tags or security schemes must be made in both places.

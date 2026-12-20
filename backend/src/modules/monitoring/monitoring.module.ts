@@ -28,6 +28,7 @@ import { WebhookSignatureService } from '../webhooks/webhook-signature.service';
 import { WebhookSignatureGuard } from '../webhooks/guards/webhook-signature.guard';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { StorageModule } from '../storage/storage.module';
+import { DatabasePerformanceModule } from '../database-performance/database-performance.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { StorageModule } from '../storage/storage.module';
     ScheduleModule.forRoot(),
     forwardRef(() => NotificationsModule),
     StorageModule,
+    DatabasePerformanceModule,
     TypeOrmModule.forFeature([PerformanceAlert]),
   ],
   controllers: [

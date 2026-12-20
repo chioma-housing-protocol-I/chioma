@@ -6,6 +6,7 @@ import { Message } from './entities/message.entity';
 import { ChatRoom } from './entities/chat-room.entity';
 import { Participant } from './entities/participant.entity';
 import { MessageRead } from './entities/message-read.entity';
+import { EncryptionService } from '../../common/services/encryption.service';
 
 describe('MessagingService - Read Receipts', () => {
   let service: MessagingService;
@@ -37,6 +38,13 @@ describe('MessagingService - Read Receipts', () => {
     save: jest.fn(),
   };
 
+  // Read-receipt flows never touch message content, so a trivial stand-in
+  // (never actually invoked here) satisfies MessagingService's constructor.
+  const mockEncryptionService = {
+    encrypt: jest.fn(),
+    decrypt: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -56,6 +64,10 @@ describe('MessagingService - Read Receipts', () => {
         {
           provide: getRepositoryToken(MessageRead),
           useValue: mockMessageReadRepository,
+        },
+        {
+          provide: EncryptionService,
+          useValue: mockEncryptionService,
         },
       ],
     }).compile();

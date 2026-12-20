@@ -7,9 +7,12 @@ export enum OAuth2Provider {
 export interface OAuth2UserProfile {
   id: string;
   email: string;
-  firstName?: string;
-  lastName?: string;
-  avatarUrl?: string;
+  // `| undefined` (not just `?`) because tsconfig's exactOptionalPropertyTypes
+  // is on, and the provider's userinfo response can return these fields as an
+  // explicit `undefined`-valued property, not just omit them outright.
+  firstName?: string | undefined;
+  lastName?: string | undefined;
+  avatarUrl?: string | undefined;
 }
 
 export interface OAuth2TokenResponse {

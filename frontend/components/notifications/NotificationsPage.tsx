@@ -8,6 +8,7 @@ import {
 } from '@/store/notificationStore';
 import NotificationItem from './NotificationItem';
 import NotificationsPageSkeleton from './NotificationsPageSkeleton';
+import PushNotificationToggle from './PushNotificationToggle';
 import type { NotificationType } from './types';
 
 type FilterValue = 'all' | NotificationType;
@@ -71,15 +72,18 @@ export default function NotificationsPage() {
           </p>
         </div>
 
-        {unreadCount > 0 && (
-          <button
-            onClick={markAllAsRead}
-            className="flex items-center gap-1.5 text-sm font-medium text-blue-300 hover:text-white transition-colors cursor-pointer"
-          >
-            <CheckCheck size={16} />
-            Mark all as read
-          </button>
-        )}
+        <div className="flex items-center gap-4">
+          <PushNotificationToggle />
+          {unreadCount > 0 && (
+            <button
+              onClick={markAllAsRead}
+              className="flex items-center gap-1.5 text-sm font-medium text-blue-300 hover:text-white transition-colors cursor-pointer"
+            >
+              <CheckCheck size={16} />
+              Mark all as read
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filters */}

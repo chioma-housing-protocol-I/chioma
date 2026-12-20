@@ -36,7 +36,11 @@ import { registerGracefulShutdown } from './config/graceful-shutdown';
 import { OpenApiDocumentRegistryService } from './common/validation/openapi-document-registry.service';
 import { EnvironmentVariables } from './config/environment-variables';
 import { EncryptionService } from './modules/stellar/services/encryption.service';
-import { getCorsConfig, validateCorsConfig } from './config/cors.config';
+import {
+  getCorsConfig,
+  validateCorsConfig,
+  corsRejectionHandler,
+} from './config/cors.config';
 import { DataSource } from 'typeorm';
 import { dataSourceWarmUpQuery, startPoolWarmUp } from './database/pool-warmer';
 
@@ -83,6 +87,8 @@ async function bootstrap() {
   // Apply CORS configuration
   const corsConfig = getCorsConfig();
   app.enableCors(corsConfig);
+  // Converts a rejected-origin error into an explicit 403 (see corsRejectionHandler).
+  app.use(corsRejectionHandler);
 
   app.setGlobalPrefix('api', {
     exclude: [

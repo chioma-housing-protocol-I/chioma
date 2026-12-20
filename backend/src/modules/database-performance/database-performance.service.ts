@@ -218,6 +218,33 @@ export class DatabasePerformanceService {
     };
   }
 
+  /**
+   * Tables whose combined index size is disproportionate to their own data
+   * size (bloat proxy used by both the on-demand recommendations above and
+   * the scheduled alert in DatabaseMonitorService - see issue #2276).
+   */
+  getBloatedTables(
+    tableSizes: TableSizeRow[],
+    indexSizes: IndexSizeRow[],
+    ratioThresholdPercent = 150,
+  ): TableSizeRow[] {
+    const indexBytesByTable = new Map<string, number>();
+    for (const idx of indexSizes) {
+      const bytes = Number(idx.index_size_bytes || 0);
+      indexBytesByTable.set(
+        idx.tablename,
+        (indexBytesByTable.get(idx.tablename) || 0) + bytes,
+      );
+    }
+
+    return tableSizes.filter((t) => {
+      const tableBytes = Number(t.total_size_bytes || 0);
+      if (tableBytes === 0) return false;
+      const indexBytes = indexBytesByTable.get(t.table_name) || 0;
+      return (indexBytes / tableBytes) * 100 > ratioThresholdPercent;
+    });
+  }
+
   private generateIndexRecommendations(
     tableSizes: TableSizeRow[],
     indexSizes: IndexSizeRow[],
@@ -231,21 +258,7 @@ export class DatabasePerformanceService {
       );
     }
 
-    const indexBytesByTable = new Map<string, number>();
-    for (const idx of indexSizes) {
-      const bytes = Number(idx.index_size_bytes || 0);
-      indexBytesByTable.set(
-        idx.tablename,
-        (indexBytesByTable.get(idx.tablename) || 0) + bytes,
-      );
-    }
-
-    const highRatio = tableSizes.filter((t) => {
-      const tableBytes = Number(t.total_size_bytes || 0);
-      if (tableBytes === 0) return false;
-      const indexBytes = indexBytesByTable.get(t.table_name) || 0;
-      return (indexBytes / tableBytes) * 100 > 150;
-    });
+    const highRatio = this.getBloatedTables(tableSizes, indexSizes);
     if (highRatio.length > 0) {
       recs.push(
         `${highRatio.length} table(s) have index-to-table size ratio > 150%. Review whether all indexes are necessary.`,

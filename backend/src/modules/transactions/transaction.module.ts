@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TransactionService } from './transaction.service';
+import { AuditModule } from '../audit/audit.module';
 
 /**
  * No controller here by design (see issue #1571).
@@ -26,9 +27,15 @@ import { TransactionService } from './transaction.service';
  * #1571. Adding a second controller here would duplicate that API surface
  * under different routes for the same underlying data, so no controller
  * was added to this module — this comment records that decision instead.
+ *
+ * `AuditModule` is imported so `TransactionService` can record an immutable
+ * transaction audit trail (commit/rollback outcomes) via `AuditService`. The
+ * dependency is `@Optional()` on the service, so unit tests that construct it
+ * without an `AuditService` continue to work; the trail is simply skipped
+ * when none is provided.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([])],
+  imports: [TypeOrmModule.forFeature([]), AuditModule],
   providers: [TransactionService],
   exports: [TransactionService],
 })

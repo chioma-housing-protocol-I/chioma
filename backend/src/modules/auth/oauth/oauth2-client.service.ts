@@ -135,30 +135,61 @@ export class OAuth2ClientService {
     );
   }
 
+  /**
+   * One config per provider (#2282), each independently overridable via
+   * OAUTH2_<PROVIDER>_* env vars, falling back to the shared OAUTH2_* vars
+   * when a provider has no override of its own.
+   *
+   * Previously every provider shared one `sharedConfig` object built only
+   * from the shared vars, so Google and GitHub could not be configured with
+   * different real credentials in the same deployment — configuring one
+   * silently configured the other identically — and `OAuth2Provider.DISCORD`
+   * was never registered at all despite being a declared enum member, so any
+   * call naming it failed with "Unsupported OAuth2 provider" regardless of
+   * configuration. Both are closed here: a provider is registered once it
+   * has a client id *and* secret from either its own or the shared vars, and
+   * each provider's own vars take priority over the shared fallback.
+   */
   private loadProviderConfigs(): Map<OAuth2Provider, OAuth2ProviderConfig> {
-    const baseUrl =
+    const sharedBaseUrl =
       this.configService.get<string>('OAUTH2_PROVIDER_URL') ??
       'https://mock-oauth.test';
-    const clientId =
+    const sharedClientId =
       this.configService.get<string>('OAUTH2_CLIENT_ID') ??
       'chioma-test-client';
-    const clientSecret =
+    const sharedClientSecret =
       this.configService.get<string>('OAUTH2_CLIENT_SECRET') ??
       'chioma-test-secret';
     const defaultRedirectUri =
       this.configService.get<string>('OAUTH2_REDIRECT_URI') ??
       'http://localhost:3000/oauth/callback';
 
-    const sharedConfig: OAuth2ProviderConfig = {
-      baseUrl,
-      clientId,
-      clientSecret,
-      defaultRedirectUri,
+    const envPrefixByProvider: Record<OAuth2Provider, string> = {
+      [OAuth2Provider.GOOGLE]: 'OAUTH2_GOOGLE',
+      [OAuth2Provider.GITHUB]: 'OAUTH2_GITHUB',
+      [OAuth2Provider.DISCORD]: 'OAUTH2_DISCORD',
     };
 
-    return new Map([
-      [OAuth2Provider.GOOGLE, sharedConfig],
-      [OAuth2Provider.GITHUB, sharedConfig],
-    ]);
+    const configs = new Map<OAuth2Provider, OAuth2ProviderConfig>();
+    for (const provider of Object.values(OAuth2Provider)) {
+      const prefix = envPrefixByProvider[provider];
+      const baseUrl =
+        this.configService.get<string>(`${prefix}_PROVIDER_URL`) ??
+        sharedBaseUrl;
+      const clientId =
+        this.configService.get<string>(`${prefix}_CLIENT_ID`) ?? sharedClientId;
+      const clientSecret =
+        this.configService.get<string>(`${prefix}_CLIENT_SECRET`) ??
+        sharedClientSecret;
+
+      configs.set(provider, {
+        baseUrl,
+        clientId,
+        clientSecret,
+        defaultRedirectUri,
+      });
+    }
+
+    return configs;
   }
 }
