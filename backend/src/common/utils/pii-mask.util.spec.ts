@@ -30,9 +30,7 @@ describe('pii-mask.util', () => {
 
   describe('maskAccountNumber', () => {
     it('keeps only the last 4 characters', () => {
-      expect(maskAccountNumber('1234567890123456')).toBe(
-        '************3456',
-      );
+      expect(maskAccountNumber('1234567890123456')).toBe('************3456');
     });
 
     it('fully masks values at or under 4 characters', () => {
@@ -44,9 +42,7 @@ describe('pii-mask.util', () => {
     it('dispatches by field name', () => {
       expect(maskPiiValue('email', 'jane@acme.com')).toBe('jan***@acme.com');
       expect(maskPiiValue('phoneNumber', '555-123-4567')).toBe('*********67');
-      expect(maskPiiValue('accountNumber', '1234567890')).toBe(
-        '******7890',
-      );
+      expect(maskPiiValue('accountNumber', '1234567890')).toBe('******7890');
     });
 
     it('passes through non-string values untouched', () => {
@@ -57,8 +53,7 @@ describe('pii-mask.util', () => {
 
   describe('maskPiiInText', () => {
     it('masks emails and phone numbers embedded in free text', () => {
-      const text =
-        'Failed to notify jane.doe@example.com at +1 555-987-6543';
+      const text = 'Failed to notify jane.doe@example.com at +1 555-987-6543';
       const masked = maskPiiInText(text);
       expect(masked).not.toContain('jane.doe@example.com');
       expect(masked).not.toContain('555-987-6543');

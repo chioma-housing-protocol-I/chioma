@@ -55,7 +55,10 @@ export class DatabaseBackpressureService implements OnModuleDestroy {
       'DB_POOL_BACKPRESSURE_MAX_CONCURRENT',
       this.parsePositiveInt('DB_POOL_MAX', 20),
     );
-    this.maxQueue = this.parsePositiveInt('DB_POOL_BACKPRESSURE_MAX_QUEUE', 100);
+    this.maxQueue = this.parsePositiveInt(
+      'DB_POOL_BACKPRESSURE_MAX_QUEUE',
+      100,
+    );
     this.queueTimeoutMs = this.parsePositiveInt(
       'DB_POOL_BACKPRESSURE_QUEUE_TIMEOUT_MS',
       this.parsePositiveInt('DB_POOL_CONNECTION_TIMEOUT', 2000),

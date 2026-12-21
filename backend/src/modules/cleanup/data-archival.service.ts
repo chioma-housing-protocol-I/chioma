@@ -74,7 +74,9 @@ export class DataArchivalService {
 
         const startTime = Date.now();
 
-        for (const [entityType, config] of Object.entries(this.archivalConfigs)) {
+        for (const [entityType, config] of Object.entries(
+          this.archivalConfigs,
+        )) {
           try {
             const stats = await this.archiveEntityData(entityType, config);
             totalStats.archived += stats.archived;

@@ -209,7 +209,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         body: envelope(
           status,
           this.codeForStatus(status),
-          (exceptionResponse as string) ?? this.getErrorName(status),
+          exceptionResponse ?? this.getErrorName(status),
         ),
       };
     }

@@ -31,7 +31,11 @@ import {
   MaintenanceRequest,
   MaintenanceStatus,
 } from '../../modules/maintenance/maintenance-request.entity';
-import { Document as LeaseDocument } from '../../modules/documents/document.entity';
+import {
+  Document as LeaseDocument,
+  DocumentStatus,
+  DocumentType,
+} from '../../modules/documents/document.entity';
 import { Notification } from '../../modules/notifications/entities/notification.entity';
 import {
   PropertyInquiry,
@@ -930,9 +934,11 @@ export async function seedComprehensiveData(
     await documentRepo.save(
       documentRepo.create({
         name,
-        type: 'LEASE',
+        type: DocumentType.LEASE,
         status:
-          agreement.status === AgreementStatus.EXPIRED ? 'ARCHIVED' : 'ACTIVE',
+          agreement.status === AgreementStatus.EXPIRED
+            ? DocumentStatus.ARCHIVED
+            : DocumentStatus.ACTIVE,
         category: 'lease',
         fileKey: `seed/leases/${agreement.agreementNumber}.pdf`,
         fileSize: 245_760,

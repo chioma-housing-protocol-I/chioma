@@ -25,8 +25,7 @@ export class DatabaseBackpressureInterceptor implements NestInterceptor {
               new ServiceUnavailableException({
                 statusCode: 503,
                 error: 'Service Unavailable',
-                message:
-                  'Database pool exhausted while handling the request',
+                message: 'Database pool exhausted while handling the request',
                 code: 'DB_POOL_EXHAUSTED',
               }),
           );

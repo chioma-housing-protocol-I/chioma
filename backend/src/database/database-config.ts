@@ -84,7 +84,10 @@ export function createDatabaseConnectionOptions(
   const poolMax = parseNumber(env.DB_POOL_MAX, 20);
   const poolIdleTimeout = parseNumber(env.DB_POOL_IDLE_TIMEOUT, 30000);
   const poolConnTimeout = parseNumber(env.DB_POOL_CONNECTION_TIMEOUT, 2000);
-  const backpressureQueueSize = parseNumber(env.DB_POOL_BACKPRESSURE_MAX_QUEUE, 100);
+  const backpressureQueueSize = parseNumber(
+    env.DB_POOL_BACKPRESSURE_MAX_QUEUE,
+    100,
+  );
   const backpressureQueueTimeoutMs = parseNumber(
     env.DB_POOL_BACKPRESSURE_QUEUE_TIMEOUT_MS,
     poolConnTimeout,

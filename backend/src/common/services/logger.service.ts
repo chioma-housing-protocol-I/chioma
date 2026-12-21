@@ -11,7 +11,11 @@ import * as os from 'os';
 import * as path from 'path';
 import { trace } from '@opentelemetry/api';
 import { requestContext } from '../request-context/request-context';
-import { isPiiFieldKey, maskPiiValue, maskPiiInText } from '../utils/pii-mask.util';
+import {
+  isPiiFieldKey,
+  maskPiiValue,
+  maskPiiInText,
+} from '../utils/pii-mask.util';
 
 type AnyRecord = Record<string, any>;
 
@@ -172,9 +176,7 @@ export class LoggerService implements NestLoggerService {
       process.env.LOG_LEVEL ||
       (env === 'production' ? 'info' : 'debug');
     const logFormat =
-      this.configService?.get('LOG_FORMAT') ||
-      process.env.LOG_FORMAT ||
-      'json';
+      this.configService?.get('LOG_FORMAT') || process.env.LOG_FORMAT || 'json';
     const serviceName =
       this.configService?.get('SERVICE_NAME') ||
       process.env.SERVICE_NAME ||

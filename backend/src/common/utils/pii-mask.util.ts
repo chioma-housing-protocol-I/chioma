@@ -20,7 +20,10 @@ export const PII_FIELD_KEYS = [
 ];
 
 export function normalizePiiKey(key: string): string {
-  return key.trim().toLowerCase().replace(/[\s_-]/g, '');
+  return key
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]/g, '');
 }
 
 const PII_FIELD_KEY_SET = new Set(PII_FIELD_KEYS.map(normalizePiiKey));

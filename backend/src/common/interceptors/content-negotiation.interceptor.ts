@@ -22,10 +22,7 @@ const CSV_TYPE = 'text/csv';
  */
 @Injectable()
 export class ContentNegotiationInterceptor implements NestInterceptor {
-  intercept(
-    context: ExecutionContext,
-    next: CallHandler,
-  ): Observable<unknown> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (context.getType() !== 'http') {
       return next.handle();
     }
@@ -68,7 +65,9 @@ export function negotiateFormat(accept: unknown): ResponseFormat {
 
   const quality = new Map<string, number>();
   for (const part of accept.split(',')) {
-    const [type, ...params] = part.split(';').map((s) => s.trim().toLowerCase());
+    const [type, ...params] = part
+      .split(';')
+      .map((s) => s.trim().toLowerCase());
     const q = params.find((p) => p.startsWith('q='));
     const value = q ? Number(q.slice(2)) : 1;
     quality.set(type, Number.isFinite(value) ? value : 0);
@@ -131,7 +130,11 @@ function toXml(name: string, value: unknown): string {
       .map(([key, child]) => toXml(key, child))
       .join('');
   } else if (value !== null) {
-    content = escapeXml(String(value));
+    content = escapeXml(
+      typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value as string | number | boolean | bigint),
+    );
   }
 
   return `<${tag}${attribute}>${content}</${tag}>`;

@@ -431,7 +431,7 @@ export class SorobanClientService implements OnModuleInit {
     const health = await this.server.getHealth();
     if (health?.status !== 'healthy') {
       throw new Error(
-        `Unexpected health status from Soroban RPC: "${health?.status}"`,
+        `Unexpected health status from Soroban RPC: "${String(health?.status)}"`,
       );
     }
   }

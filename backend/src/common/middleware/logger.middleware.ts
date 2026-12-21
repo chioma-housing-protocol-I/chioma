@@ -3,7 +3,11 @@ import { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'crypto';
 import { HttpLog } from '../interfaces/http-log.interface';
 import { LoggerService } from '../services/logger.service';
-import { isPiiFieldKey, maskPiiValue, maskPiiInText } from '../utils/pii-mask.util';
+import {
+  isPiiFieldKey,
+  maskPiiValue,
+  maskPiiInText,
+} from '../utils/pii-mask.util';
 
 const SENSITIVE_HEADERS = ['authorization', 'cookie'];
 // Exact matches are intentional: a broad substring match would redact

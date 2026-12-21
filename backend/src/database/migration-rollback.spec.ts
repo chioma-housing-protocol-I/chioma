@@ -17,7 +17,12 @@ jest.mock('./data-source', () => ({
     runMigrations: mockRunMigrations,
     undoLastMigration: mockUndoLastMigration,
     createQueryRunner: mockCreateQueryRunner,
-    migrations: [{ name: 'M1' }, { name: 'M2' }, { name: 'M3' }, { name: 'M4' }],
+    migrations: [
+      { name: 'M1' },
+      { name: 'M2' },
+      { name: 'M3' },
+      { name: 'M4' },
+    ],
   },
 }));
 
@@ -55,15 +60,26 @@ const buildQueryRunner = (overrides: Record<string, jest.Mock> = {}) => ({
 describe('database migration rollback', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    ds.migrations = [{ name: 'M1' }, { name: 'M2' }, { name: 'M3' }, { name: 'M4' }];
+    ds.migrations = [
+      { name: 'M1' },
+      { name: 'M2' },
+      { name: 'M3' },
+      { name: 'M4' },
+    ];
     ds.createQueryRunner.mockImplementation(() => buildQueryRunner());
     ds.runMigrations.mockResolvedValue([{ name: 'M4' }]);
     ds.undoLastMigration.mockResolvedValue({ name: 'M4' });
     ds.query.mockImplementation((sql: string) => {
-      if (sql.includes('information_schema.tables')) return Promise.resolve([{ 1: 1 }]);
+      if (sql.includes('information_schema.tables'))
+        return Promise.resolve([{ 1: 1 }]);
       if (sql.includes('SELECT COUNT')) return Promise.resolve([{ cnt: '4' }]);
       if (sql.includes('SELECT name FROM')) {
-        return Promise.resolve([{ name: 'M1' }, { name: 'M2' }, { name: 'M3' }, { name: 'M4' }]);
+        return Promise.resolve([
+          { name: 'M1' },
+          { name: 'M2' },
+          { name: 'M3' },
+          { name: 'M4' },
+        ]);
       }
       return Promise.resolve([]);
     });
@@ -90,15 +106,19 @@ describe('database migration rollback', () => {
     // start from fully reverted state
     let applied: string[] = [];
     ds.query.mockImplementation((sql: string) => {
-      if (sql.includes('information_schema.tables')) return Promise.resolve([{ 1: 1 }]);
-      if (sql.includes('SELECT COUNT')) return Promise.resolve([{ cnt: String(applied.length) }]);
+      if (sql.includes('information_schema.tables'))
+        return Promise.resolve([{ 1: 1 }]);
+      if (sql.includes('SELECT COUNT'))
+        return Promise.resolve([{ cnt: String(applied.length) }]);
       if (sql.includes('SELECT name FROM')) {
         return Promise.resolve(applied.map((name) => ({ name })));
       }
       return Promise.resolve([]);
     });
     ds.runMigrations.mockImplementation(async () => {
-      const pending = ds.migrations.map((m) => m.name).filter((n) => !applied.includes(n));
+      const pending = ds.migrations
+        .map((m) => m.name)
+        .filter((n) => !applied.includes(n));
       applied = [...applied, ...pending];
       return pending.map((name) => ({ name }));
     });
@@ -115,8 +135,10 @@ describe('database migration rollback', () => {
   it('auto-reverts on failure leaving no partially-applied state beyond safe revert', async () => {
     let applied = ['M1', 'M2', 'M3'];
     ds.query.mockImplementation((sql: string) => {
-      if (sql.includes('information_schema.tables')) return Promise.resolve([{ 1: 1 }]);
-      if (sql.includes('SELECT COUNT')) return Promise.resolve([{ cnt: String(applied.length) }]);
+      if (sql.includes('information_schema.tables'))
+        return Promise.resolve([{ 1: 1 }]);
+      if (sql.includes('SELECT COUNT'))
+        return Promise.resolve([{ cnt: String(applied.length) }]);
       if (sql.includes('SELECT name FROM')) {
         return Promise.resolve(applied.map((name) => ({ name })));
       }

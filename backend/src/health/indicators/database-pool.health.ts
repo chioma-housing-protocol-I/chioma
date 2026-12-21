@@ -74,7 +74,9 @@ export class DatabasePoolHealthIndicator extends HealthIndicator {
    * Extract pool metrics from the DataSource connection pool.
    */
   private getPoolMetrics(): PoolMetrics {
-    const pool = (this.dataSource as any)?.driver?.pool;
+    // The pg pool is a driver internal that TypeORM does not type.
+    const pool = (this.dataSource as unknown as { driver?: { pool?: any } })
+      ?.driver?.pool;
 
     if (!pool) {
       // Pool not available - return conservative estimate
