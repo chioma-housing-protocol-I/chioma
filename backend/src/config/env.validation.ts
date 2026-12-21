@@ -92,6 +92,9 @@ function hasWeakCharacterSet(value: string): boolean {
   return false;
 }
 
+/** A random secret of any useful length uses far more distinct characters. */
+const MIN_JWT_SECRET_UNIQUE_CHARS = 8;
+
 function validateJwtSecret(
   name: string,
   value: unknown,
@@ -111,9 +114,18 @@ function validateJwtSecret(
     return;
   }
 
+  const uniqueChars = new Set(value).size;
+  if (uniqueChars < MIN_JWT_SECRET_UNIQUE_CHARS) {
+    errors.push(
+      `${name} has weak character set diversity (${uniqueChars} distinct characters, minimum ${MIN_JWT_SECRET_UNIQUE_CHARS}). ${JWT_SECRET_GENERATION_HINT}`,
+    );
+  }
+
   const entropy = calculateShannonEntropyBitsPerChar(value);
   if (entropy < MIN_JWT_SECRET_ENTROPY_BITS_PER_CHAR) {
-    errors.push();
+    errors.push(
+      `${name} does not have enough entropy — it looks repetitive or predictable rather than randomly generated. ${JWT_SECRET_GENERATION_HINT}`,
+    );
   }
 }
 

@@ -17,7 +17,7 @@ Sentry.init({
 });
 
 import * as express from 'express';
-import { NestFactory, Reflector } from '@nestjs/core';
+import { NestFactory } from '@nestjs/core';
 import {
   HttpStatus,
   ValidationPipe,
@@ -29,7 +29,6 @@ import { AppModule } from './app.module';
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { RateLimitInterceptor } from './common/interceptors/rate-limit.interceptor';
-import { DeprecationInterceptor } from './common/interceptors/deprecation.interceptor';
 import { ConfigService } from '@nestjs/config';
 import { LoggerService } from './common/services/logger.service';
 import { registerGracefulShutdown } from './config/graceful-shutdown';
@@ -80,6 +79,9 @@ async function bootstrap() {
 
   const configService: ConfigService<EnvironmentVariables, true> =
     app.get(ConfigService);
+
+  // Security headers come from SecurityHeadersMiddleware (AppModule).
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
 
   // Validate CORS configuration
   validateCorsConfig();
@@ -144,10 +146,11 @@ async function bootstrap() {
   const loggerMiddleware = new LoggerMiddleware(loggerService);
   app.use(loggerMiddleware.use.bind(loggerMiddleware));
 
+  // DeprecationInterceptor is registered once, as an APP_INTERCEPTOR in
+  // AppModule; registering it here too set every deprecation header twice.
   app.useGlobalInterceptors(
     new LoggingInterceptor(),
     new RateLimitInterceptor(),
-    new DeprecationInterceptor(app.get(Reflector)),
   );
 
   // Enhanced ValidationPipe configuration
@@ -234,15 +237,20 @@ async function bootstrap() {
   // it at runtime (see common/interceptors/response-schema-validation.interceptor.ts).
   app.get(OpenApiDocumentRegistryService).setDocument(document);
 
-  SwaggerModule.setup('api/docs', app, document, {
-    swaggerOptions: {
-      persistAuthorization: true,
-      docExpansion: 'list',
-      filter: true,
-      showRequestDuration: true,
-    },
-    customSiteTitle: 'Chioma API Docs',
-  });
+  // Public API docs are off in production unless explicitly enabled.
+  const swaggerEnabled =
+    !isProduction || process.env.SWAGGER_ENABLED === 'true';
+  if (swaggerEnabled) {
+    SwaggerModule.setup('api/docs', app, document, {
+      swaggerOptions: {
+        persistAuthorization: true,
+        docExpansion: 'list',
+        filter: true,
+        showRequestDuration: true,
+      },
+      customSiteTitle: 'Chioma API Docs',
+    });
+  }
 
   registerGracefulShutdown(app, { logger: bootstrapLogger });
 

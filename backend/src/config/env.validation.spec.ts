@@ -38,6 +38,13 @@ const requiredDeployedExtras = {
   DEFAULT_ARBITER_ADDRESS: `G${'A'.repeat(55)}`,
 };
 
+/** Column-encryption settings every deployed (staging/production) env needs. */
+const stagingDbEncryption = {
+  DB_ENCRYPTION_KEY: 'staging-db-encryption-key-value',
+  DB_ENCRYPTION_KEY_VERSION: '1',
+  DB_ENCRYPTION_ROTATION_DAYS: '90',
+};
+
 const validProduction = {
   NODE_ENV: 'production',
   ...baseRateLimits,
@@ -356,6 +363,7 @@ describe('validateEnvironment', () => {
         DB_USERNAME: 'postgres',
         DB_PASSWORD: 'secret',
         DB_NAME: 'chioma',
+        ...stagingDbEncryption,
         REDIS_HOST: 'localhost',
         REDIS_PORT: '6379',
         ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 2).toString('base64'),
@@ -421,6 +429,7 @@ describe('validateEnvironment', () => {
           DB_USERNAME: 'postgres',
           DB_PASSWORD: 'secret',
           DB_NAME: 'chioma',
+          ...stagingDbEncryption,
           REDIS_HOST: 'localhost',
           REDIS_PORT: '6379',
           ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 2).toString('base64'),

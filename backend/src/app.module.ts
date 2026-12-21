@@ -9,6 +9,7 @@ import { ConfigModule } from '@nestjs/config';
 import { validateEnvironment } from './config/env.validation';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { buildThrottlers } from './config/throttler.config';
 import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -28,7 +29,6 @@ import { ProfileModule } from './modules/profile/profile.module';
 import { SecurityModule } from './modules/security/security.module';
 import { AuthRateLimitMiddleware } from './modules/auth/middleware/rate-limit.middleware';
 import { NotificationsModule } from './modules/notifications/notifications.module';
-import { BatchModule } from './modules/batch/batch.module';
 import { FavoritesNotificationsBatchModule } from './modules/favorites-notifications-batch/favorites-notifications-batch.module';
 import { SecurityHeadersMiddleware } from './common/middleware/security-headers.middleware';
 import { RequestSizeLimitMiddleware } from './common/middleware/request-size-limit.middleware';
@@ -186,23 +186,7 @@ const appLogger = new Logger('AppModule');
           },
         }),
     AppCacheModule,
-    ThrottlerModule.forRoot([
-      {
-        name: 'default',
-        ttl: parseInt(process.env.RATE_LIMIT_TTL!),
-        limit: parseInt(process.env.RATE_LIMIT_MAX!),
-      },
-      {
-        name: 'auth',
-        ttl: parseInt(process.env.RATE_LIMIT_AUTH_TTL!),
-        limit: parseInt(process.env.RATE_LIMIT_AUTH_MAX!),
-      },
-      {
-        name: 'strict',
-        ttl: parseInt(process.env.RATE_LIMIT_STRICT_TTL!),
-        limit: parseInt(process.env.RATE_LIMIT_STRICT_MAX!),
-      },
-    ]),
+    ThrottlerModule.forRoot(buildThrottlers()),
     TypeOrmModule.forRootAsync({
       inject: [],
       useFactory: () => {
@@ -273,7 +257,6 @@ const appLogger = new Logger('AppModule');
       : []),
     PaymentModule,
     NotificationsModule,
-    BatchModule,
     ProfileModule,
     SecurityModule,
     I18nModule,

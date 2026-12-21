@@ -83,8 +83,16 @@ export function getCorsConfig(): CorsOptions {
       const isAllowed = corsOrigins.some((allowedOrigin) => {
         // Support wildcard subdomains
         if (allowedOrigin.startsWith('*.')) {
+          // Match real subdomains only: "*.chioma.app" must accept
+          // "https://app.chioma.app" but never "https://evilchioma.app".
           const domain = allowedOrigin.substring(2);
-          return origin.endsWith(domain);
+          let host: string;
+          try {
+            host = new URL(origin).hostname;
+          } catch {
+            return false;
+          }
+          return host.endsWith(`.${domain}`);
         }
         return origin === allowedOrigin;
       });

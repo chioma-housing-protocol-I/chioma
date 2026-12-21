@@ -63,7 +63,10 @@ describe('CORS configuration validation (#2181)', () => {
 
     expect(callback).toHaveBeenNthCalledWith(1, null, true);
     expect(callback).toHaveBeenNthCalledWith(2, null, true);
-    expect(callback).toHaveBeenNthCalledWith(3, expect.any(CorsOriginRejectedError));
+    expect(callback).toHaveBeenNthCalledWith(
+      3,
+      expect.any(CorsOriginRejectedError),
+    );
   });
 
   describe('corsRejectionHandler', () => {
