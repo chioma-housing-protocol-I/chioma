@@ -9,8 +9,14 @@ import {
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { RentService } from './rent.service';
 import { RentReminderService } from './rent-reminder.service';
 import {
@@ -22,10 +28,13 @@ import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
 import { Payment } from './entities/payment.entity';
 import { RentReminder } from './entities/rent-reminder.entity';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 // ─── Controller ──────────────────────────────────────────────────────────────
 
 @ApiTags('Rent')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller('rent')
 export class RentController {
   constructor(

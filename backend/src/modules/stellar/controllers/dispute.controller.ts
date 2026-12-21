@@ -6,8 +6,14 @@ import {
   Param,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { DisputeContractEnhancedService } from '../services/dispute-contract-enhanced.service';
 import { DisputeContractService } from '../services/dispute-contract.service';
 import {
@@ -24,8 +30,12 @@ import {
   ReputationScoreDto,
   DisputeEnforcementResultDto,
 } from '../dto/dispute-enhanced.dto';
+import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../../auth/guards/admin.guard';
 
 @ApiTags('Dispute Resolution')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller('stellar/disputes')
 export class DisputeController {
   constructor(
@@ -35,6 +45,7 @@ export class DisputeController {
 
   // ==================== Arbiter Management ====================
 
+  @UseGuards(AdminGuard)
   @Post('arbiters/register')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a new arbiter' })
@@ -58,6 +69,7 @@ export class DisputeController {
     };
   }
 
+  @UseGuards(AdminGuard)
   @Post('arbiters/deregister')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deregister an arbiter' })
@@ -86,6 +98,7 @@ export class DisputeController {
     return await this.disputeEnhancedService.getArbiterPool();
   }
 
+  @UseGuards(AdminGuard)
   @Post('arbiters/select')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Select arbiters for a dispute' })
@@ -189,6 +202,7 @@ export class DisputeController {
 
   // ==================== Dispute Resolution ====================
 
+  @UseGuards(AdminGuard)
   @Post('resolve')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Resolve a dispute on blockchain' })
@@ -209,6 +223,7 @@ export class DisputeController {
     };
   }
 
+  @UseGuards(AdminGuard)
   @Post('enforce')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Enforce dispute resolution' })

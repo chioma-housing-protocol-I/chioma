@@ -7,6 +7,7 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -24,9 +25,13 @@ import {
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ApiPaginatedResponse } from '../../../common/decorators/api-paginated-response.decorator';
 import { AgentTransaction } from '../entities/agent-transaction.entity';
+import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../../auth/guards/admin.guard';
 
 @ApiTags('Agent Registry')
 @ApiBearerAuth()
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller('agents/registry')
 export class AgentRegistryController {
   constructor(private readonly agentRegistry: AgentRegistryService) {}
@@ -44,6 +49,7 @@ export class AgentRegistryController {
   }
 
   @ApiResponse({ status: 201, description: 'Created' })
+  @UseGuards(AdminGuard)
   @Post('verify')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: '[Admin] Verify agent on-chain' })

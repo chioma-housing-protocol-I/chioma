@@ -5,8 +5,15 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { join } from 'path';
 import { CodeQualityAnalysisService } from './code-quality-analysis.service';
 import { AutomatedRefactoringService } from './automated-refactoring.service';
@@ -15,8 +22,12 @@ import {
   OrphanedRecordsCleanupService,
   OrphanedRecordsCleanupStats,
 } from './orphaned-records-cleanup.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../auth/guards/admin.guard';
 
 @ApiTags('Cleanup')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('cleanup')
 export class CleanupController {
   constructor(

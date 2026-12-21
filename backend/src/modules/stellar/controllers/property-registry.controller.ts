@@ -6,8 +6,14 @@ import {
   Param,
   Query,
   Headers,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { PropertyRegistryService } from '../services/property-registry.service';
 import {
   RegisterPropertyDto,
@@ -15,7 +21,11 @@ import {
   VerifyPropertyDto,
 } from '../dto/property-registry.dto';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../../auth/guards/admin.guard';
 
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller('property-registry')
 @ApiTags('Property Registry')
 export class PropertyRegistryController {
@@ -47,6 +57,7 @@ export class PropertyRegistryController {
 
   @ApiResponse({ status: 201, description: 'Created' })
   @ApiOperation({ summary: 'Verify property' })
+  @UseGuards(AdminGuard)
   @Post('verify')
   async verifyProperty(@Body() dto: VerifyPropertyDto) {
     const txHash = await this.propertyRegistryService.verifyProperty(dto);

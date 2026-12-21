@@ -343,10 +343,7 @@ export class RbacService {
     const resource = dto.resource ?? permission.resource;
     const action = dto.action ?? permission.action;
 
-    if (
-      resource !== permission.resource ||
-      action !== permission.action
-    ) {
+    if (resource !== permission.resource || action !== permission.action) {
       const existing = await this.permissionRepository.findOne({
         where: { resource, action },
       });

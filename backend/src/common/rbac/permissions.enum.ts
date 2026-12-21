@@ -96,7 +96,6 @@ export enum Permission {
 /**
  * Role-based permission mappings
  */
-const userPermissions: Permission[] = [
 const USER_PERMISSIONS: Permission[] = [
   Permission.USER_READ,
   Permission.USER_UPDATE,
@@ -115,9 +114,6 @@ const USER_PERMISSIONS: Permission[] = [
   Permission.STELLAR_TRANSACTION,
 ];
 
-const agentPermissions: Permission[] = [
-  // All user permissions
-  ...userPermissions,
 const AGENT_PERMISSIONS: Permission[] = [
   // All user permissions
   ...USER_PERMISSIONS,
@@ -133,9 +129,6 @@ const AGENT_PERMISSIONS: Permission[] = [
   Permission.USER_READ_ALL,
 ];
 
-const adminPermissions: Permission[] = [
-  // All agent permissions
-  ...agentPermissions,
 const ADMIN_PERMISSIONS: Permission[] = [
   // All agent permissions
   ...AGENT_PERMISSIONS,
@@ -170,23 +163,6 @@ const ADMIN_PERMISSIONS: Permission[] = [
   Permission.SYSTEM_AUDIT_LOG,
 ];
 
-const superAdminPermissions: Permission[] = [
-  // All admin permissions
-  ...adminPermissions,
-  Permission.SYSTEM_CONFIG,
-  Permission.SYSTEM_MANAGE_ROLES,
-  Permission.SYSTEM_MANAGE_PERMISSIONS,
-  Permission.SYSTEM_BACKUP,
-  Permission.SYSTEM_RESTORE,
-  Permission.FEATURE_FLAG_UPDATE,
-  Permission.STELLAR_ADMIN,
-];
-
-export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
-  user: userPermissions,
-  agent: agentPermissions,
-  admin: adminPermissions,
-  super_admin: superAdminPermissions,
 export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
   user: USER_PERMISSIONS,
   agent: AGENT_PERMISSIONS,

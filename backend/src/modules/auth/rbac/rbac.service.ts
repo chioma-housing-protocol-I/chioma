@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { UserRole } from '../../users/entities/user.entity';
-import {
-  Permission,
-  ROLE_HIERARCHY,
-  ROLE_PERMISSIONS,
-} from './permissions';
+import { Permission, ROLE_HIERARCHY, ROLE_PERMISSIONS } from './permissions';
 
 /**
  * Resolves effective permissions for roles by flattening the role hierarchy,
@@ -40,12 +36,18 @@ export class RbacService {
   }
 
   /** Whether a role holds every one of the given permissions. */
-  canAll(role: UserRole | undefined | null, permissions: Permission[]): boolean {
+  canAll(
+    role: UserRole | undefined | null,
+    permissions: Permission[],
+  ): boolean {
     return permissions.every((permission) => this.can(role, permission));
   }
 
   /** Whether a role holds at least one of the given permissions. */
-  canAny(role: UserRole | undefined | null, permissions: Permission[]): boolean {
+  canAny(
+    role: UserRole | undefined | null,
+    permissions: Permission[],
+  ): boolean {
     return permissions.some((permission) => this.can(role, permission));
   }
 

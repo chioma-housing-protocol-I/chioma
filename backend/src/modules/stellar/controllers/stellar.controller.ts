@@ -8,8 +8,15 @@ import {
   ParseIntPipe,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { StellarService } from '../services/stellar.service';
 import { EscrowContractService } from '../services/escrow-contract.service';
 import {
@@ -40,8 +47,12 @@ import { StellarTransaction } from '../entities/stellar-transaction.entity';
 import { StellarEscrow } from '../entities/stellar-escrow.entity';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ApiPaginatedResponse } from '../../../common/decorators/api-paginated-response.decorator';
+import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../../auth/guards/admin.guard';
 
 @ApiTags('Stellar')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller('stellar')
 export class StellarController {
   constructor(
@@ -123,6 +134,7 @@ export class StellarController {
   /**
    * Fund account via Friendbot (testnet only)
    */
+  @UseGuards(AdminGuard)
   @Post('accounts/fund')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Fund account via Friendbot (testnet only)' })

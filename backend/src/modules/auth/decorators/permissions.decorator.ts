@@ -1,4 +1,4 @@
-import { SetMetadata } from '@nestjs/common';
+import { applyDecorators, SetMetadata } from '@nestjs/common';
 import { Permission } from '../rbac/permissions';
 
 export const PERMISSIONS_KEY = 'permissions';
@@ -21,9 +21,8 @@ export const RequirePermissions = (...permissions: Permission[]) =>
  * Require the current user's role to grant AT LEAST ONE of the given
  * permissions.
  */
-export const RequireAnyPermission =
-  (...permissions: Permission[]) =>
-  (target: object, key?: string | symbol, descriptor?: PropertyDescriptor) => {
-    SetMetadata(PERMISSIONS_KEY, permissions)(target, key, descriptor);
-    SetMetadata(PERMISSIONS_MODE_KEY, 'any')(target, key, descriptor);
-  };
+export const RequireAnyPermission = (...permissions: Permission[]) =>
+  applyDecorators(
+    SetMetadata(PERMISSIONS_KEY, permissions),
+    SetMetadata(PERMISSIONS_MODE_KEY, 'any'),
+  );

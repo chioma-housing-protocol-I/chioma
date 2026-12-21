@@ -36,16 +36,20 @@ describe('RbacService', () => {
       // AGENT inherits USER permissions
       expect(service.can(UserRole.AGENT, Permission.BookingCreate)).toBe(true);
       // ADMIN inherits AGENT (and therefore USER) permissions
-      expect(service.can(UserRole.ADMIN, Permission.PropertyPublish)).toBe(true);
+      expect(service.can(UserRole.ADMIN, Permission.PropertyPublish)).toBe(
+        true,
+      );
       expect(service.can(UserRole.ADMIN, Permission.BookingCreate)).toBe(true);
       // SUPER_ADMIN inherits everything
       expect(service.can(UserRole.SUPER_ADMIN, Permission.PropertyRead)).toBe(
         true,
       );
-      expect(service.can(UserRole.SUPER_ADMIN, Permission.AuditRead)).toBe(true);
-      expect(service.can(UserRole.SUPER_ADMIN, Permission.SystemConfigure)).toBe(
+      expect(service.can(UserRole.SUPER_ADMIN, Permission.AuditRead)).toBe(
         true,
       );
+      expect(
+        service.can(UserRole.SUPER_ADMIN, Permission.SystemConfigure),
+      ).toBe(true);
     });
 
     it('does not leak permissions downward', () => {
@@ -96,7 +100,9 @@ describe('RbacService', () => {
     });
 
     it('is true for an ancestor role', () => {
-      expect(service.roleInheritsFrom(UserRole.ADMIN, UserRole.USER)).toBe(true);
+      expect(service.roleInheritsFrom(UserRole.ADMIN, UserRole.USER)).toBe(
+        true,
+      );
       expect(
         service.roleInheritsFrom(UserRole.SUPER_ADMIN, UserRole.AGENT),
       ).toBe(true);

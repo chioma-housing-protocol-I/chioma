@@ -54,7 +54,9 @@ export class PermissionsGuard implements CanActivate {
     }
 
     if (!user.role) {
-      this.logger.warn(`PermissionsGuard: User ${user.id} has no role assigned`);
+      this.logger.warn(
+        `PermissionsGuard: User ${user.id} has no role assigned`,
+      );
       throw new ForbiddenException('User has no role assigned');
     }
 

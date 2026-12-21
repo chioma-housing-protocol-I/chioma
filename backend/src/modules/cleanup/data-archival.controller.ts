@@ -6,9 +6,17 @@ import {
   HttpCode,
   HttpStatus,
   Logger,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { DataArchivalService, ArchivalStats } from './data-archival.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AdminGuard } from '../auth/guards/admin.guard';
 
 export class ManualArchiveDto {
   entityType: string;
@@ -16,6 +24,8 @@ export class ManualArchiveDto {
 }
 
 @ApiTags('Data Archival')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('data-archival')
 export class DataArchivalController {
   private readonly logger = new Logger(DataArchivalController.name);
