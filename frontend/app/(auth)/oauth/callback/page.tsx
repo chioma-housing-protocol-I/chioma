@@ -37,6 +37,8 @@ function OAuthCallbackInner() {
           emailVerified: true,
           firstName: result.user.firstName ?? '',
           lastName: result.user.lastName ?? '',
+          // An OAuth account always arrives with an email address.
+          emailCollectedAt: new Date().toISOString(),
           role: result.user.role === 'admin' ? 'admin' : 'user',
         });
         toast.success('Welcome to Chioma!');

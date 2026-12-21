@@ -1,7 +1,6 @@
 export { default as FormErrorAlert } from './FormErrorAlert';
-export { default as FormErrorSummary } from './FormErrorSummary';
+export { FormErrorSummary } from './FormErrorSummary';
 export { MultiStepFormWizard } from './MultiStepFormWizard';
-export { MultiStepFormWizardExample } from './MultiStepFormWizardExample';
 export type {
   WizardStep,
   MultiStepFormWizardProps,

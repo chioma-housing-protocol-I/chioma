@@ -138,6 +138,7 @@ export default function WalletConnectButton({
           firstName: rawUser.firstName ?? '',
           lastName: rawUser.lastName ?? '',
           avatar: rawUser.avatar,
+          emailCollectedAt: rawUser.emailCollectedAt ?? null,
           locale: rawUser.locale,
           role: (userRole as 'admin' | 'user' | 'agent') ?? 'user',
         };

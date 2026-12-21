@@ -1,7 +1,7 @@
 export { ImageGallery } from './ImageGallery';
 export { ImageGalleryExample } from './ImageGalleryExample';
 export { FileUpload } from './FileUpload';
-export { NotificationItem } from './NotificationItem';
+export { default as NotificationItem } from './NotificationItem';
 export { StarRating } from './StarRating';
 export {
   Breadcrumb,
