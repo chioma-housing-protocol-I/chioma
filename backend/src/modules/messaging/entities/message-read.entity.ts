@@ -1,47 +1,40 @@
 import {
-  Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
+  Entity,
   Index,
-  ManyToOne,
   JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
 } from 'typeorm';
+import { User } from '../../users/entities/user.entity';
 import { ChatRoom } from './chat-room.entity';
 
 /**
- * Tracks read receipts per user per room.
- * When a user marks a room as read, we store the timestamp of the last
- * message they've seen. Any message with timestamp > readAt is unread.
+ * Read receipt per user per room: every message created at or before
+ * `readAt` counts as read for that user.
  */
-@Entity('message_read')
-@Index(['userId', 'chatRoom'], { unique: true })
-@Index(['userId'])
+@Entity('chat_message_reads')
+@Index('UQ_chat_message_reads_room_user', ['roomId', 'userId'], {
+  unique: true,
+})
 export class MessageRead {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
-  @Column()
-  userId: number;
+  @Column({ name: 'room_id', type: 'uuid' })
+  roomId: string;
 
   @ManyToOne(() => ChatRoom, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'chatRoomId' })
-  chatRoom: ChatRoom;
+  @JoinColumn({ name: 'room_id' })
+  room: ChatRoom;
 
-  @Column()
-  chatRoomId: number;
+  @Column({ name: 'user_id', type: 'uuid' })
+  userId: string;
 
-  /**
-   * The timestamp of the last message the user has read in this room.
-   * Messages with timestamp <= readAt are considered read.
-   */
-  @CreateDateColumn()
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'user_id' })
+  user: User;
+
+  @Column({ name: 'read_at', type: 'timestamptz' })
   readAt: Date;
-
-  /**
-   * Tracks when this read receipt was last updated.
-   * Useful for auditing and analytics.
-   */
-  @CreateDateColumn({ update: true })
-  updatedAt: Date;
 }

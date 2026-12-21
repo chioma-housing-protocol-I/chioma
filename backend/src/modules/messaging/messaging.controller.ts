@@ -1,124 +1,114 @@
 import {
+  Body,
   Controller,
   Get,
-  Post,
-  Patch,
-  Query,
-  Param,
-  Body,
-  Request,
   HttpCode,
   HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { User } from '../users/entities/user.entity';
 import { MessagingService } from './messaging.service';
-import { Deprecated } from '../../common/decorators/deprecated.decorator';
+import { MessagingGateway } from './messaging.gateway';
 import { CreateRoomDto } from './dto/create-room.dto';
-import { UserIdQueryDto } from './dto/user-id-query.dto';
-import { RoomIdParamsDto } from './dto/room-id-params.dto';
 import { PaginationQueryDto } from './dto/pagination.dto';
-import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator';
-import { ChatRoom } from './entities/chat-room.entity';
-import { Message } from './entities/message.entity';
+import { RoomIdParamsDto } from './dto/room-id-params.dto';
+import { SendMessageBodyDto } from './dto/send-message.dto';
 import { UnreadCountResponseDto } from './dto/unread-count-response.dto';
 
+/**
+ * In-app messaging. Every route acts as the authenticated user; callers can
+ * never pass someone else's id, and room routes require membership.
+ */
 @ApiTags('Messaging')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller('messaging')
 export class MessagingController {
-  constructor(private readonly messagingService: MessagingService) {}
+  constructor(
+    private readonly messagingService: MessagingService,
+    private readonly messagingGateway: MessagingGateway,
+  ) {}
 
-  // ── Legacy history endpoint ──────────────────────────────────────────────
-
-  @ApiResponse({ status: 200, description: 'Retrieved' })
-  @Get('history')
-  @ApiOperation({ summary: '[Deprecated] Get chat history for a chat group' })
-  @Deprecated({
-    sunsetDate: '2026-12-31T00:00:00Z',
-    migrationGuideUrl:
-      'https://docs.chioma.app/api/migrating-from-messaging-history',
-    replacementEndpoint: '/messaging/rooms/:roomId/messages',
-    message:
-      'Superseded by GET /messaging/rooms/:roomId/messages, which is ' +
-      'room-scoped and paginated consistently with the rest of the ' +
-      'messaging API.',
-  })
-  async getHistory(
-    @Query('chatGroupId') chatGroupId: string,
-    @Query() pagination: PaginationQueryDto,
-  ) {
-    return this.messagingService.getHistory(
-      chatGroupId,
-      pagination.page ?? 1,
-      pagination.limit ?? 20,
-    );
-  }
-
-  // ── Rooms ────────────────────────────────────────────────────────────────
-
-  @ApiResponse({ status: 200, description: 'Retrieved' })
   @Get('rooms')
-  @ApiOperation({ summary: 'Get all chat rooms for the current user' })
-  @ApiPaginatedResponse(ChatRoom)
-  async getRooms(
-    @Query('userId') userId: string,
-    @Query() query: PaginationQueryDto,
-  ) {
-    return this.messagingService.getRoomsForUser(
-      userId,
-      query.page ?? 1,
-      query.limit ?? 20,
-    );
+  @ApiOperation({ summary: "List the current user's conversations" })
+  @ApiResponse({ status: 200, description: 'Conversations, newest first' })
+  getRooms(@CurrentUser() user: User) {
+    return this.messagingService.listRoomsForUser(user.id);
   }
 
-  @ApiResponse({ status: 201, description: 'Created' })
   @Post('rooms')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create or find a direct message room' })
-  async createRoom(@Body() body: CreateRoomDto) {
-    return this.messagingService.findOrCreateRoom(
-      body.userId,
+  @ApiOperation({ summary: 'Open (or reuse) a 1:1 conversation' })
+  @ApiResponse({ status: 201, description: 'Conversation' })
+  createRoom(@CurrentUser() user: User, @Body() body: CreateRoomDto) {
+    return this.messagingService.findOrCreateDirectRoom(
+      user.id,
       body.participantId,
     );
   }
 
-  // ── Messages ─────────────────────────────────────────────────────────────
-
-  @ApiResponse({ status: 200, description: 'Retrieved' })
   @Get('rooms/:roomId/messages')
-  @ApiOperation({ summary: 'Get messages for a room' })
-  @ApiPaginatedResponse(Message)
-  async getMessages(
+  @ApiOperation({ summary: 'Messages in a conversation, oldest first' })
+  @ApiResponse({ status: 200, description: 'Messages' })
+  getMessages(
+    @CurrentUser() user: User,
     @Param() params: RoomIdParamsDto,
     @Query() pagination: PaginationQueryDto,
   ) {
     return this.messagingService.getMessagesForRoom(
       params.roomId,
+      user.id,
       pagination.page ?? 1,
       pagination.limit ?? 50,
     );
   }
 
-  @ApiResponse({ status: 200, description: 'Updated' })
-  @Patch('rooms/:roomId/read')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Mark all messages in a room as read' })
-  async markRoomAsRead(
+  @Post('rooms/:roomId/messages')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Send a message (REST fallback for when the socket is down)',
+  })
+  @ApiResponse({ status: 201, description: 'The stored message' })
+  async sendMessage(
+    @CurrentUser() user: User,
     @Param() params: RoomIdParamsDto,
-    @Query() query: UserIdQueryDto,
+    @Body() body: SendMessageBodyDto,
   ) {
-    await this.messagingService.markRoomAsRead(params.roomId, query.userId);
+    const message = await this.messagingService.sendMessage(
+      params.roomId,
+      user.id,
+      body.content,
+    );
+    await this.messagingGateway.broadcastMessage(message);
+    return message;
   }
 
-  @ApiResponse({
-    status: 200,
-    description: 'Retrieved',
-    type: UnreadCountResponseDto,
-  })
+  @Patch('rooms/:roomId/read')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Mark a conversation as read' })
+  async markRoomAsRead(
+    @CurrentUser() user: User,
+    @Param() params: RoomIdParamsDto,
+  ) {
+    await this.messagingService.markRoomAsRead(params.roomId, user.id);
+  }
+
   @Get('unread')
-  @ApiOperation({
-    summary: 'Get unread message counts per room and total for a user',
-  })
-  async getUnreadCount(@Query() query: UserIdQueryDto) {
-    return this.messagingService.getUnreadCount(query.userId);
+  @ApiOperation({ summary: 'Unread message counts for the current user' })
+  @ApiResponse({ status: 200, type: UnreadCountResponseDto })
+  getUnreadCount(@CurrentUser() user: User) {
+    return this.messagingService.getUnreadCount(user.id);
   }
 }

@@ -2,10 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class RoomUnreadCount {
   @ApiProperty({ description: 'Room ID' })
-  roomId: number;
-
-  @ApiProperty({ description: 'Chat group ID (legacy)' })
-  chatGroupId: string;
+  roomId: string;
 
   @ApiProperty({ description: 'Number of unread messages in this room' })
   unreadCount: number;

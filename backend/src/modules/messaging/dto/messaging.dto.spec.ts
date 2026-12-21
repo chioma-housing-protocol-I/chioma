@@ -1,10 +1,15 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { CreateRoomDto } from './create-room.dto';
-import { UserIdQueryDto } from './user-id-query.dto';
 import { RoomIdParamsDto } from './room-id-params.dto';
 import { PaginationQueryDto, MESSAGING_LIST_MAX_LIMIT } from './pagination.dto';
-import { SendMessageDto, MESSAGE_CONTENT_MAX_LENGTH } from './send-message.dto';
+import {
+  SendMessageBodyDto,
+  SendMessageDto,
+  MESSAGE_CONTENT_MAX_LENGTH,
+} from './send-message.dto';
+
+const UUID = '123e4567-e89b-12d3-a456-426614174000';
 
 async function errorsFor<T extends object>(
   cls: new () => T,
@@ -16,49 +21,25 @@ async function errorsFor<T extends object>(
 }
 
 describe('CreateRoomDto', () => {
-  it('accepts numeric-string ids', async () => {
-    expect(
-      await errorsFor(CreateRoomDto, { userId: '1', participantId: '2' }),
-    ).toBe(0);
+  it('accepts a UUID participantId', async () => {
+    expect(await errorsFor(CreateRoomDto, { participantId: UUID })).toBe(0);
   });
 
-  it('rejects missing fields', async () => {
-    expect(await errorsFor(CreateRoomDto, {})).toBeGreaterThan(0);
-  });
-
-  it('rejects non-numeric ids', async () => {
+  it('rejects numeric or missing ids', async () => {
     expect(
-      await errorsFor(CreateRoomDto, {
-        userId: 'not-a-number',
-        participantId: '2',
-      }),
+      await errorsFor(CreateRoomDto, { participantId: '2' }),
     ).toBeGreaterThan(0);
-  });
-});
-
-describe('UserIdQueryDto', () => {
-  it('accepts a numeric-string userId', async () => {
-    expect(await errorsFor(UserIdQueryDto, { userId: '42' })).toBe(0);
-  });
-
-  it('rejects a missing userId', async () => {
-    expect(await errorsFor(UserIdQueryDto, {})).toBeGreaterThan(0);
-  });
-
-  it('rejects a non-numeric userId', async () => {
-    expect(await errorsFor(UserIdQueryDto, { userId: 'abc' })).toBeGreaterThan(
-      0,
-    );
+    expect(await errorsFor(CreateRoomDto, {})).toBeGreaterThan(0);
   });
 });
 
 describe('RoomIdParamsDto', () => {
-  it('accepts a numeric-string roomId', async () => {
-    expect(await errorsFor(RoomIdParamsDto, { roomId: '10' })).toBe(0);
+  it('accepts a UUID', async () => {
+    expect(await errorsFor(RoomIdParamsDto, { roomId: UUID })).toBe(0);
   });
 
-  it('rejects a non-numeric roomId', async () => {
-    expect(await errorsFor(RoomIdParamsDto, { roomId: 'ten' })).toBeGreaterThan(
+  it('rejects anything else', async () => {
+    expect(await errorsFor(RoomIdParamsDto, { roomId: '1' })).toBeGreaterThan(
       0,
     );
   });
@@ -90,51 +71,45 @@ describe('PaginationQueryDto', () => {
   });
 });
 
+describe('SendMessageBodyDto', () => {
+  it('trims content and accepts a normal message', async () => {
+    const dto = plainToInstance(SendMessageBodyDto, { content: '  hi  ' });
+    expect(await validate(dto)).toHaveLength(0);
+    expect(dto.content).toBe('hi');
+  });
+
+  it('rejects whitespace-only content', async () => {
+    expect(
+      await errorsFor(SendMessageBodyDto, { content: '   ' }),
+    ).toBeGreaterThan(0);
+  });
+
+  it('rejects content over the max length', async () => {
+    expect(
+      await errorsFor(SendMessageBodyDto, {
+        content: 'x'.repeat(MESSAGE_CONTENT_MAX_LENGTH + 1),
+      }),
+    ).toBeGreaterThan(0);
+  });
+});
+
 describe('SendMessageDto', () => {
-  const valid = {
-    chatGroupId: '123e4567-e89b-12d3-a456-426614174000',
-    senderId: 1,
-    receiverId: 2,
-    content: 'hello there',
-  };
-
-  it('accepts a well-formed message', async () => {
-    expect(await errorsFor(SendMessageDto, valid)).toBe(0);
-  });
-
-  it('rejects a non-UUID chatGroupId', async () => {
+  it('requires a UUID roomId', async () => {
     expect(
-      await errorsFor(SendMessageDto, { ...valid, chatGroupId: 'not-a-uuid' }),
-    ).toBeGreaterThan(0);
-  });
-
-  it('rejects empty content', async () => {
-    expect(
-      await errorsFor(SendMessageDto, { ...valid, content: '' }),
-    ).toBeGreaterThan(0);
-  });
-
-  it('rejects content over the configured max length', async () => {
-    expect(
-      await errorsFor(SendMessageDto, {
-        ...valid,
-        content: 'a'.repeat(MESSAGE_CONTENT_MAX_LENGTH + 1),
-      }),
-    ).toBeGreaterThan(0);
-  });
-
-  it('accepts content at exactly the configured max length', async () => {
-    expect(
-      await errorsFor(SendMessageDto, {
-        ...valid,
-        content: 'a'.repeat(MESSAGE_CONTENT_MAX_LENGTH),
-      }),
+      await errorsFor(SendMessageDto, { roomId: UUID, content: 'hi' }),
     ).toBe(0);
+    expect(
+      await errorsFor(SendMessageDto, { roomId: 'x', content: 'hi' }),
+    ).toBeGreaterThan(0);
   });
 
-  it('rejects non-numeric senderId/receiverId', async () => {
+  it('bounds the optional clientId', async () => {
     expect(
-      await errorsFor(SendMessageDto, { ...valid, senderId: 'one' }),
+      await errorsFor(SendMessageDto, {
+        roomId: UUID,
+        content: 'hi',
+        clientId: 'c'.repeat(65),
+      }),
     ).toBeGreaterThan(0);
   });
 });

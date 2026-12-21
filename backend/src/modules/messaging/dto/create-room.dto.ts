@@ -1,14 +1,12 @@
-import { IsNotEmpty, IsNumberString } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { IsUUID } from 'class-validator';
 
+/** The caller is always the authenticated user; only the other party is sent. */
 export class CreateRoomDto {
-  @ApiProperty({ description: "Caller's user id", example: '1' })
-  @IsNotEmpty()
-  @IsNumberString()
-  userId: string;
-
-  @ApiProperty({ description: "The other participant's user id", example: '2' })
-  @IsNotEmpty()
-  @IsNumberString()
+  @ApiProperty({
+    description: "The other participant's user id",
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
   participantId: string;
 }

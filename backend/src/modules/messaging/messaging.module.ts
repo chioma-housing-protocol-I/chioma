@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from '../users/entities/user.entity';
 import { MessagingGateway } from './messaging.gateway';
 import { MessagingService } from './messaging.service';
 import { MessagingController } from './messaging.controller';
@@ -12,7 +14,15 @@ import { CacheService } from '../../common/cache/cache.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Message, ChatRoom, Participant, MessageRead]),
+    TypeOrmModule.forFeature([
+      Message,
+      ChatRoom,
+      Participant,
+      MessageRead,
+      User,
+    ]),
+    // Secret is supplied per-verify from JWT_SECRET (see MessagingGateway).
+    JwtModule.register({}),
   ],
   controllers: [MessagingController],
   providers: [
