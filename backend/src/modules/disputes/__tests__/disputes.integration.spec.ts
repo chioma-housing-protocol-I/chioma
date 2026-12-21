@@ -1,6 +1,7 @@
 // User (and related) column types are chosen at decoration time from DB_TYPE.
 process.env.DB_TYPE = 'sqlite';
 
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
@@ -1017,12 +1018,6 @@ describe('DisputesService - Integration Tests', () => {
           agreementId: testAgreement.id,
           disputeType: DisputeType.MAINTENANCE,
           description: 'Heating broken for two weeks',
-    it('lets the tenant open a dispute, the landlord comment, and an admin resolve it', async () => {
-      const dispute = await service.createDispute(
-        {
-          agreementId: testAgreement.id,
-          disputeType: DisputeType.RENT_PAYMENT,
-          description: 'Tenant reports a missed rent credit',
         },
         tenantUser.id,
       );
@@ -1032,13 +1027,6 @@ describe('DisputesService - Integration Tests', () => {
         { content: 'Repair scheduled for Monday' } as AddCommentDto,
         landlordUser.id,
       );
-      const landlordComment = await service.addComment(
-        dispute.disputeId,
-        { content: 'Landlord acknowledges the report', isInternal: false },
-        landlordUser.id,
-      );
-      expect(landlordComment.userId).toBe(landlordUser.id);
-
       await service.update(
         dispute.id,
         { status: DisputeStatus.UNDER_REVIEW },
@@ -1047,10 +1035,6 @@ describe('DisputesService - Integration Tests', () => {
       const resolved = await service.resolveDispute(
         dispute.disputeId,
         { resolution: 'Rent credit issued' } as ResolveDisputeDto,
-
-      const resolved = await service.resolveDispute(
-        dispute.disputeId,
-        { resolution: 'Credit applied; dispute closed' },
         adminUser.id,
       );
 
@@ -1062,28 +1046,6 @@ describe('DisputesService - Integration Tests', () => {
     });
 
     it('prevents an unrelated user from raising or viewing a dispute', async () => {
-      expect(resolved.initiatedBy).toBe(tenantUser.id);
-      expect(resolved.resolvedBy).toBe(adminUser.id);
-
-      const stored = await dataSource.getRepository(Dispute).findOne({
-        where: { id: dispute.id },
-        relations: ['comments'],
-      });
-      expect(stored?.status).toBe(DisputeStatus.RESOLVED);
-      expect(stored?.comments).toHaveLength(1);
-      expect(stored?.comments[0].userId).toBe(landlordUser.id);
-    });
-
-    it('rejects a user who is not a party to the agreement', async () => {
-      const outsider = await dataSource.getRepository(User).save({
-        email: 'outsider@test.com',
-        firstName: 'Out',
-        lastName: 'Sider',
-        role: UserRole.USER,
-        isActive: true,
-        password: 'hashed_password',
-      } as User);
-
       await expect(
         service.createDispute(
           {
@@ -1172,84 +1134,6 @@ describe('DisputesService - Integration Tests', () => {
           agreementId: testAgreement.id,
           disputeType: DisputeType.SECURITY_DEPOSIT,
           description: 'Deposit withheld',
-            disputeType: DisputeType.MAINTENANCE,
-            description: 'Outsider attempt',
-          },
-          outsider.id,
-        ),
-      ).rejects.toThrow(AuthorizationError);
-    });
-  });
-
-  describe('Integration: Blockchain state alignment', () => {
-    it('persists on-chain identifiers when a dispute is raised', async () => {
-      const dispute = await service.createDispute(
-        {
-          agreementId: testAgreement.id,
-          disputeType: DisputeType.SECURITY_DEPOSIT,
-          description: 'Deposit withheld',
-        },
-        tenantUser.id,
-      );
-
-      await blockchainService.raiseDisputeOnChain(dispute, 'GRAISER');
-
-      const stored = await dataSource.getRepository(Dispute).findOne({
-        where: { id: dispute.id },
-      });
-
-      expect(disputeContract.raiseDispute).toHaveBeenCalled();
-      expect(stored?.transactionHash).toBe('chain-tx-hash');
-      expect(stored?.detailsHash).toEqual(expect.any(String));
-      expect(stored?.blockchainAgreementId).toBe(testAgreement.id);
-      expect(stored?.blockchainSyncedAt).toBeInstanceOf(Date);
-    });
-
-    it('aligns local status and vote counts with the chain snapshot', async () => {
-      const dispute = await service.createDispute(
-        {
-          agreementId: testAgreement.id,
-          disputeType: DisputeType.PROPERTY_DAMAGE,
-          description: 'Damage claim',
-        },
-        landlordUser.id,
-      );
-
-      await blockchainService.raiseDisputeOnChain(dispute, 'GRAISER');
-
-      disputeContract.getDispute.mockResolvedValue({
-        agreementId: testAgreement.id,
-        detailsHash: 'abc',
-        raisedAt: 1,
-        resolved: true,
-        resolvedAt: 1_700_000_000,
-        votesFavorLandlord: 2,
-        votesFavorTenant: 1,
-        outcome: DisputeOutcome.FAVOR_TENANT,
-      });
-
-      await blockchainService.syncDisputeFromChain(dispute.id);
-
-      const stored = await dataSource.getRepository(Dispute).findOne({
-        where: { id: dispute.id },
-      });
-
-      expect(stored?.status).toBe(DisputeStatus.RESOLVED);
-      expect(stored?.votesFavorLandlord).toBe(2);
-      expect(stored?.votesFavorTenant).toBe(1);
-      expect(stored?.blockchainOutcome).toBe('FavorTenant');
-      expect(stored?.resolvedAt).toBeInstanceOf(Date);
-      expect(stored?.blockchainSyncedAt).toBeInstanceOf(Date);
-    });
-  });
-
-  describe('Integration: Dispute state transitions', () => {
-    it('walks OPEN to UNDER_REVIEW to RESOLVED and refuses a further change', async () => {
-      const dispute = await service.createDispute(
-        {
-          agreementId: testAgreement.id,
-          disputeType: DisputeType.TERMINATION,
-          description: 'Early termination',
         },
         tenantUser.id,
       );
@@ -1261,7 +1145,6 @@ describe('DisputesService - Integration Tests', () => {
       ).toBe(AgreementStatus.DISPUTED);
 
       await service.update(
-      const underReview = await service.update(
         dispute.id,
         { status: DisputeStatus.UNDER_REVIEW },
         adminUser.id,
@@ -1292,27 +1175,6 @@ describe('DisputesService - Integration Tests', () => {
         .findOne({ where: { id: dispute.id } });
       expect(stored?.blockchainOutcome ?? null).toBeNull();
       expect(stored?.blockchainSyncedAt ?? null).toBeNull();
-      expect(underReview.status).toBe(DisputeStatus.UNDER_REVIEW);
-
-      const resolved = await service.resolveDispute(
-        dispute.disputeId,
-        { resolution: 'Lease ended by agreement' },
-        adminUser.id,
-      );
-      expect(resolved.status).toBe(DisputeStatus.RESOLVED);
-
-      await expect(
-        service.update(
-          dispute.id,
-          { status: DisputeStatus.OPEN },
-          adminUser.id,
-        ),
-      ).rejects.toThrow(BusinessRuleViolationError);
-
-      const stored = await dataSource.getRepository(Dispute).findOne({
-        where: { id: dispute.id },
-      });
-      expect(stored?.status).toBe(DisputeStatus.RESOLVED);
     });
   });
 });

@@ -67,10 +67,10 @@ describe('TransactionPollingService', () => {
       it('should return SUCCEEDED after pending attempts', async () => {
         mockServer.getTransaction
           .mockResolvedValueOnce({
-            status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+            status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
           })
           .mockResolvedValueOnce({
-            status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+            status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
           })
           .mockResolvedValueOnce({
             status: SorobanRpc.Api.GetTransactionStatus.SUCCESS,
@@ -105,7 +105,7 @@ describe('TransactionPollingService', () => {
       it('should return FAILED after detecting failure on second attempt', async () => {
         mockServer.getTransaction
           .mockResolvedValueOnce({
-            status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+            status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
           })
           .mockResolvedValueOnce({
             status: SorobanRpc.Api.GetTransactionStatus.FAILED,
@@ -126,7 +126,7 @@ describe('TransactionPollingService', () => {
     describe('timeout state', () => {
       it('should return TIMEOUT when max attempts exceeded', async () => {
         mockServer.getTransaction.mockResolvedValue({
-          status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+          status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
         });
 
         const result = await service.pollTransactionStatus(testHash, {
@@ -167,10 +167,10 @@ describe('TransactionPollingService', () => {
 
         mockServer.getTransaction
           .mockResolvedValueOnce({
-            status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+            status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
           })
           .mockResolvedValueOnce({
-            status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+            status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
           })
           .mockResolvedValueOnce({
             status: SorobanRpc.Api.GetTransactionStatus.SUCCESS,
@@ -203,7 +203,7 @@ describe('TransactionPollingService', () => {
           });
 
         mockServer.getTransaction.mockResolvedValue({
-          status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+          status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
         });
 
         await service.pollTransactionStatus(testHash, {
@@ -228,7 +228,7 @@ describe('TransactionPollingService', () => {
       it('should transition from PENDING to SUCCEEDED', async () => {
         mockServer.getTransaction
           .mockResolvedValueOnce({
-            status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+            status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
           })
           .mockResolvedValueOnce({
             status: SorobanRpc.Api.GetTransactionStatus.SUCCESS,
@@ -245,7 +245,7 @@ describe('TransactionPollingService', () => {
       it('should transition from PENDING to FAILED', async () => {
         mockServer.getTransaction
           .mockResolvedValueOnce({
-            status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+            status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
           })
           .mockResolvedValueOnce({
             status: SorobanRpc.Api.GetTransactionStatus.FAILED,
@@ -280,7 +280,7 @@ describe('TransactionPollingService', () => {
     describe('maximum attempts limit', () => {
       it('should respect maxAttempts configuration', async () => {
         mockServer.getTransaction.mockResolvedValue({
-          status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+          status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
         });
 
         const result = await service.pollTransactionStatus(testHash, {
@@ -294,7 +294,7 @@ describe('TransactionPollingService', () => {
 
       it('should default to 30 attempts', async () => {
         mockServer.getTransaction.mockResolvedValue({
-          status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+          status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
         });
 
         const result = await service.pollTransactionStatus(testHash, {
@@ -341,7 +341,7 @@ describe('TransactionPollingService', () => {
 
     it('should throw on timeout', async () => {
       mockServer.getTransaction.mockResolvedValue({
-        status: SorobanRpc.Api.GetTransactionStatus.PENDING,
+        status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
       });
 
       await expect(

@@ -87,9 +87,7 @@ export class TransactionSubmissionPoolService implements OnModuleDestroy {
   }): Promise<PooledSubmitResult> {
     const queue = this.getOrCreateQueue(params.sourcePublicKey);
     if (queue.items.length >= this.maxQueueSize) {
-      return Promise.reject(
-        new Error('Stellar submission pool queue is full'),
-      );
+      return Promise.reject(new Error('Stellar submission pool queue is full'));
     }
 
     return new Promise<PooledSubmitResult>((resolve, reject) => {
@@ -200,7 +198,9 @@ export class TransactionSubmissionPoolService implements OnModuleDestroy {
 
     const build = (account: StellarSdk.Account) => {
       const builder = new StellarSdk.TransactionBuilder(account, {
-        fee: (parseInt(this.baseFee, 10) * Math.max(1, operations.length)).toString(),
+        fee: (
+          parseInt(this.baseFee, 10) * Math.max(1, operations.length)
+        ).toString(),
         networkPassphrase: this.networkPassphrase,
       });
       for (const op of operations) {
@@ -235,7 +235,9 @@ export class TransactionSubmissionPoolService implements OnModuleDestroy {
           this.logger.warn(
             `Pooled submit sequence conflict for ${params.sourcePublicKey}; rebuilding batch (attempt ${attempt})`,
           );
-          networkAccount = await this.horizon.loadAccount(params.sourcePublicKey);
+          networkAccount = await this.horizon.loadAccount(
+            params.sourcePublicKey,
+          );
           transaction = build(networkAccount);
           continue;
         }

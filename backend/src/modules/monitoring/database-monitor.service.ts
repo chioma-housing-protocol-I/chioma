@@ -671,7 +671,10 @@ export class DatabaseMonitorService {
             summary: `${unused.length} unused or rarely-used index(es) detected`,
             description: unused
               .slice(0, 5)
-              .map((idx) => `${idx.tablename}.${idx.indexname} (${idx.index_size})`)
+              .map(
+                (idx) =>
+                  `${idx.tablename}.${idx.indexname} (${idx.index_size})`,
+              )
               .join(', '),
           },
           startsAt: new Date().toISOString(),

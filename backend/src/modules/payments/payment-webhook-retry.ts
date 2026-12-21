@@ -1,4 +1,6 @@
-export const PAYMENT_WEBHOOK_BACKOFF_BASE_MS = [1000, 2000, 4000, 8000] as const;
+export const PAYMENT_WEBHOOK_BACKOFF_BASE_MS = [
+  1000, 2000, 4000, 8000,
+] as const;
 
 export function computeWebhookBackoffDelayMs(
   attemptIndex: number,
@@ -15,7 +17,7 @@ export function computeWebhookBackoffDelayMs(
 
 export function isRetryableWebhookProcessingError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
-  const anyErr = error as any;
+  const anyErr = error as Record<string, any>;
   const status = anyErr.status ?? anyErr.statusCode ?? anyErr.response?.status;
   if (typeof status === 'number') {
     if (status >= 500) return true;

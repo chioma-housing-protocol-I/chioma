@@ -206,7 +206,9 @@ describe('StellarService', () => {
             enqueue: jest.fn(
               async ({ submit, rebuildAndResign, sourceKeypair }: any) => {
                 // default: behave like direct submit (no pooled batching) in unit tests
-                const { Horizon, TransactionBuilder } = jest.requireMock('@stellar/stellar-sdk');
+                const { Horizon, TransactionBuilder } = jest.requireMock(
+                  '@stellar/stellar-sdk',
+                );
                 // build minimal tx via rebuildAndResign if provided else a dummy submit path
                 let tx: any;
                 if (rebuildAndResign) {
@@ -214,7 +216,10 @@ describe('StellarService', () => {
                   const account = await horizon.loadAccount('G');
                   tx = rebuildAndResign(account);
                 } else {
-                  const builder = new TransactionBuilder({} as any, { fee: '100', networkPassphrase: 'x' });
+                  const builder = new TransactionBuilder({} as any, {
+                    fee: '100',
+                    networkPassphrase: 'x',
+                  });
                   builder.addOperation({}).setTimeout(180);
                   tx = builder.build();
                   tx.sign?.(sourceKeypair);

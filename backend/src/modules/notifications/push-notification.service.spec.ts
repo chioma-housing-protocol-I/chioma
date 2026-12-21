@@ -65,8 +65,20 @@ describe('PushNotificationService', () => {
     it('sends to every subscription for the user', async () => {
       const service = makeService(config);
       subscriptionRepo.find.mockResolvedValue([
-        { id: 'sub-1', userId: 'user-1', endpoint: 'e1', p256dh: 'p1', auth: 'a1' },
-        { id: 'sub-2', userId: 'user-1', endpoint: 'e2', p256dh: 'p2', auth: 'a2' },
+        {
+          id: 'sub-1',
+          userId: 'user-1',
+          endpoint: 'e1',
+          p256dh: 'p1',
+          auth: 'a1',
+        },
+        {
+          id: 'sub-2',
+          userId: 'user-1',
+          endpoint: 'e2',
+          p256dh: 'p2',
+          auth: 'a2',
+        },
       ]);
       (webpush.sendNotification as jest.Mock).mockResolvedValue(undefined);
 
@@ -78,7 +90,13 @@ describe('PushNotificationService', () => {
     it('removes the subscription on a 410 Gone response, without throwing', async () => {
       const service = makeService(config);
       subscriptionRepo.find.mockResolvedValue([
-        { id: 'sub-1', userId: 'user-1', endpoint: 'e1', p256dh: 'p1', auth: 'a1' },
+        {
+          id: 'sub-1',
+          userId: 'user-1',
+          endpoint: 'e1',
+          p256dh: 'p1',
+          auth: 'a1',
+        },
       ]);
       (webpush.sendNotification as jest.Mock).mockRejectedValue({
         statusCode: 410,
@@ -94,7 +112,13 @@ describe('PushNotificationService', () => {
     it('does not remove the subscription on a transient failure', async () => {
       const service = makeService(config);
       subscriptionRepo.find.mockResolvedValue([
-        { id: 'sub-1', userId: 'user-1', endpoint: 'e1', p256dh: 'p1', auth: 'a1' },
+        {
+          id: 'sub-1',
+          userId: 'user-1',
+          endpoint: 'e1',
+          p256dh: 'p1',
+          auth: 'a1',
+        },
       ]);
       (webpush.sendNotification as jest.Mock).mockRejectedValue({
         statusCode: 500,

@@ -11,6 +11,8 @@ import { z } from 'zod';
 export const paymentWebhookSchema = z
   .object({
     eventType: z.string().min(1, 'eventType is required'),
+    /** Gateway's unique delivery/event id, used to dedupe retried webhooks. */
+    eventId: z.string().min(1).max(255).optional(),
     paymentId: z.string().min(1).optional(),
     referenceNumber: z.string().min(1).optional(),
     status: z.string().min(1, 'status is required'),

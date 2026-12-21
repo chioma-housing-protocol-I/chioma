@@ -22,6 +22,7 @@ describe('DatabaseMonitorService query plans (#2182)', () => {
       { recordDatabaseQuery: jest.fn() } as never,
       { sendAlert: jest.fn() } as never,
       performanceMonitor as never,
+      {} as never, // databasePerformanceService
     );
     warn = jest.spyOn(
       (service as unknown as { logger: { warn: () => void } }).logger,

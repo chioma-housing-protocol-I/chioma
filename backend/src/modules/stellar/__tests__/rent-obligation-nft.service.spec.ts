@@ -108,7 +108,9 @@ describe('RentObligationNftService – transaction response null checks', () => 
     // Default: getAccount resolves so buildTransaction doesn't throw first
     mockGetAccount.mockResolvedValue({});
     // Default: simulation is not an error
-    (SorobanRpc.Api.isSimulationError as jest.Mock).mockReturnValue(false);
+    (SorobanRpc.Api.isSimulationError as unknown as jest.Mock).mockReturnValue(
+      false,
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

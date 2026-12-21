@@ -9,8 +9,12 @@ describe('payment-webhook-retry', () => {
     expect(PAYMENT_WEBHOOK_BACKOFF_BASE_MS).toEqual([1000, 2000, 4000, 8000]);
     expect(computeWebhookBackoffDelayMs(0, () => 0)).toBe(0);
     expect(computeWebhookBackoffDelayMs(0, () => 0.999)).toBe(1000);
-    expect(computeWebhookBackoffDelayMs(1, () => 0.5)).toBeGreaterThanOrEqual(0);
-    expect(computeWebhookBackoffDelayMs(1, () => 0.5)).toBeLessThanOrEqual(2000);
+    expect(computeWebhookBackoffDelayMs(1, () => 0.5)).toBeGreaterThanOrEqual(
+      0,
+    );
+    expect(computeWebhookBackoffDelayMs(1, () => 0.5)).toBeLessThanOrEqual(
+      2000,
+    );
     expect(computeWebhookBackoffDelayMs(3, () => 1)).toBe(8000);
   });
 

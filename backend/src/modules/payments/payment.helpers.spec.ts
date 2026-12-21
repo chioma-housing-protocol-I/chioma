@@ -16,7 +16,8 @@ describe('PaymentHelpers', () => {
   const originalEnv = process.env.PAYMENT_METADATA_SECRET;
 
   beforeEach(() => {
-    process.env.PAYMENT_METADATA_SECRET = 'test-payment-metadata-secret-key-32b';
+    process.env.PAYMENT_METADATA_SECRET =
+      'test-payment-metadata-secret-key-32b';
   });
 
   afterAll(() => {

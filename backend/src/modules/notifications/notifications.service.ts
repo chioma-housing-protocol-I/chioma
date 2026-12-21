@@ -120,15 +120,12 @@ export class NotificationsService {
         // Best-effort for the same reason as realtime delivery above: the
         // notification already persisted, so a failed push send must not
         // fail the notification as a whole.
-        const pushDelivery = await this.deliverWithRetry(
-          'push',
-          payload,
-          () =>
-            this.pushNotificationService.sendToUser(userId, {
-              title,
-              body: message,
-              url: '/user/notifications',
-            }),
+        const pushDelivery = await this.deliverWithRetry('push', payload, () =>
+          this.pushNotificationService.sendToUser(userId, {
+            title,
+            body: message,
+            url: '/user/notifications',
+          }),
         );
         if (!pushDelivery.ok) {
           this.logger.debug(

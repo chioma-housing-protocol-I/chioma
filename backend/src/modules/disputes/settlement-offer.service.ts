@@ -1,3 +1,4 @@
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -156,11 +157,12 @@ export class SettlementOfferService {
         resolution: `Settled by agreement: ${offer.terms}${amountText}`,
         resolvedBy: userId,
         resolvedAt: new Date(),
+        // Cast: TypeORM's deep-partial typing cannot express a JSON column.
         metadata: {
           ...(dispute.metadata ?? {}),
           settlementOfferId: offer.id,
           settlementAmount: offer.amount,
-        },
+        } as unknown as QueryDeepPartialEntity<Dispute>['metadata'],
       });
       if (dispute.agreement?.status === AgreementStatus.DISPUTED) {
         await manager.update(RentAgreement, dispute.agreement.id, {

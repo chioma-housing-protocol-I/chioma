@@ -9,7 +9,9 @@ jest.mock('@stellar/stellar-sdk', () => {
   return {
     Horizon: {
       Server: jest.fn().mockImplementation(() => ({
-        loadAccount: jest.fn().mockResolvedValue({ accountId: 'GABC', sequence: '1' }),
+        loadAccount: jest
+          .fn()
+          .mockResolvedValue({ accountId: 'GABC', sequence: '1' }),
       })),
     },
     TransactionBuilder: jest.fn().mockImplementation(() => {
@@ -49,7 +51,9 @@ describe('TransactionSubmissionPoolService', () => {
 
   it('batches multiple enqueued submissions for the same source into one submit', async () => {
     const service = new TransactionSubmissionPoolService(configService);
-    const submit = jest.fn().mockResolvedValue({ hash: 'batch-hash', ledger: 123 });
+    const submit = jest
+      .fn()
+      .mockResolvedValue({ hash: 'batch-hash', ledger: 123 });
 
     const p1 = service.enqueue({
       sourcePublicKey: 'GSOURCE',

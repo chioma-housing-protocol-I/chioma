@@ -55,7 +55,10 @@ describe('DatabaseMonitorService', () => {
   let databasePerformanceService: jest.Mocked<
     Pick<
       DatabasePerformanceService,
-      'getIndexSizes' | 'getTableSizes' | 'getUnusedIndexes' | 'getBloatedTables'
+      | 'getIndexSizes'
+      | 'getTableSizes'
+      | 'getUnusedIndexes'
+      | 'getBloatedTables'
     >
   >;
 

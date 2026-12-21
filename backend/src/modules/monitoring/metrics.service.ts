@@ -35,8 +35,8 @@ export const PERFORMANCE_THRESHOLDS = {
  * bloating series count.
  */
 export const ENDPOINT_LATENCY_BUCKETS_SECONDS = [
-  0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2,
-  3, 5, 10,
+  0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3,
+  5, 10,
 ];
 
 /** Core Web Vitals reported in milliseconds (CLS is unitless). */
@@ -491,8 +491,7 @@ export class MetricsService implements OnModuleInit {
 
     this.webVitalReports.inc({
       name,
-      rating:
-        rating && WEB_VITAL_RATINGS.includes(rating) ? rating : 'unknown',
+      rating: rating && WEB_VITAL_RATINGS.includes(rating) ? rating : 'unknown',
     });
   }
 

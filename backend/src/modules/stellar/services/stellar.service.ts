@@ -455,7 +455,7 @@ export class StellarService {
               sourcePublicKey: dto.sourcePublicKey,
               sourceKeypair,
               rebuildAndResign: async () => {
-                const freshSource = await this.horizon.loadAccount(
+                const freshSource = await this.loadAccountFromNetwork(
                   dto.sourcePublicKey,
                 );
                 const rebuilt = buildTransaction(freshSource);
@@ -472,20 +472,6 @@ export class StellarService {
         if (!usePooledSubmission) {
           txRecord.transactionHash = result.hash;
         }
-        const result = await this.submitTransactionWithRetry({
-          transaction,
-          sourcePublicKey: dto.sourcePublicKey,
-          sourceKeypair,
-          rebuildAndResign: async () => {
-            const freshSource = await this.loadAccountFromNetwork(
-              dto.sourcePublicKey,
-            );
-            const rebuilt = buildTransaction(freshSource);
-            rebuilt.sign(sourceKeypair);
-            transaction = rebuilt;
-            return rebuilt;
-          },
-        });
 
         txRecord.status = TransactionStatus.COMPLETED;
         txRecord.ledger = result.ledger;
@@ -1159,6 +1145,8 @@ export class StellarService {
       asset,
       amount: dto.amount,
     });
+  }
+
   /**
    * Run a Horizon call through the shared circuit breaker. When the breaker is
    * open we return a clear 503 instead of leaking a generic SDK error or

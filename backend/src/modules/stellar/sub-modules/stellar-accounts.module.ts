@@ -24,7 +24,15 @@ import stellarConfig from '../config/stellar.config';
     ]),
   ],
   controllers: [StellarController],
-  providers: [StellarService, EncryptionService, TransactionSubmissionPoolService],
-  exports: [StellarService, EncryptionService, TransactionSubmissionPoolService],
+  providers: [
+    StellarService,
+    EncryptionService,
+    TransactionSubmissionPoolService,
+  ],
+  exports: [
+    StellarService,
+    EncryptionService,
+    TransactionSubmissionPoolService,
+  ],
 })
 export class StellarAccountsModule {}

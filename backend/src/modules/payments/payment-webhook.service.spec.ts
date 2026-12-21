@@ -301,7 +301,6 @@ describe('PaymentWebhookService', () => {
     });
   });
 
-
   describe('retry behavior', () => {
     afterEach(() => {
       jest.useRealTimers();
@@ -316,10 +315,14 @@ describe('PaymentWebhookService', () => {
 
       paymentRepository.findOne
         .mockRejectedValueOnce(
-          Object.assign(new Error('temporary db outage'), { code: 'ETIMEDOUT' }),
+          Object.assign(new Error('temporary db outage'), {
+            code: 'ETIMEDOUT',
+          }),
         )
         .mockRejectedValueOnce(
-          Object.assign(new Error('temporary db outage'), { code: 'ETIMEDOUT' }),
+          Object.assign(new Error('temporary db outage'), {
+            code: 'ETIMEDOUT',
+          }),
         )
         .mockResolvedValueOnce({
           id: 'pay_retry',

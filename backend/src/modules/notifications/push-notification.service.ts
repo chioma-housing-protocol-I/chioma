@@ -40,11 +40,16 @@ export class PushNotificationService {
     const publicKey = this.configService.get<string>('VAPID_PUBLIC_KEY');
     const privateKey = this.configService.get<string>('VAPID_PRIVATE_KEY');
     const subject =
-      this.configService.get<string>('VAPID_SUBJECT') ?? 'mailto:support@chioma.app';
+      this.configService.get<string>('VAPID_SUBJECT') ??
+      'mailto:support@chioma.app';
 
     this.configured = Boolean(publicKey && privateKey);
     if (this.configured) {
-      webpush.setVapidDetails(subject, publicKey as string, privateKey as string);
+      webpush.setVapidDetails(
+        subject,
+        publicKey as string,
+        privateKey as string,
+      );
     } else {
       this.logger.warn(
         'VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY not configured; browser push notifications are disabled.',

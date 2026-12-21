@@ -74,10 +74,8 @@ export class PaymentWebhookService {
       payment?: Payment;
     };
     try {
-      result = await this.withProcessingRetry(
-        'refund',
-        idempotencyKey,
-        () => this.applyRefundWebhook(dto),
+      result = await this.withProcessingRetry('refund', idempotencyKey, () =>
+        this.applyRefundWebhook(dto),
       );
     } catch (error) {
       await this.idempotencyService.releaseClaim(idempotencyKey, claimToken);
@@ -113,8 +111,7 @@ export class PaymentWebhookService {
         lastError = error;
         const retryable = isRetryableWebhookProcessingError(error);
         const hasNextAttempt = attempt < maxAttempts;
-        const message =
-          error instanceof Error ? error.message : String(error);
+        const message = error instanceof Error ? error.message : String(error);
 
         this.logger.warn(
           `Webhook processing attempt failed (type=${webhookType}, attempt=${attempt}/${maxAttempts}, retryable=${retryable}, key=${idempotencyKey}): ${message}`,
@@ -172,7 +169,7 @@ export class PaymentWebhookService {
     return null;
   }
 
-  private buildIdempotencyKey(dto: PaymentGatewayWebhookDto): string {
+  private buildIdempotencyKey(dto: PaymentWebhookPayload): string {
     if (dto.eventId) {
       return `webhook:payment-gateway:${dto.eventId}`;
     }

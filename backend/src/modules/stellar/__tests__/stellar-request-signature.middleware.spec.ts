@@ -123,9 +123,7 @@ describe('StellarRequestSignatureMiddleware', () => {
   it('rejects requests without signature headers', () => {
     const req = buildRequest({ body: rentBody() });
 
-    expect(() => middleware.use(req, res, next)).toThrow(
-      UnauthorizedException,
-    );
+    expect(() => middleware.use(req, res, next)).toThrow(UnauthorizedException);
     expect(next).not.toHaveBeenCalled();
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('missing signature headers'),
@@ -163,9 +161,7 @@ describe('StellarRequestSignatureMiddleware', () => {
       },
     });
 
-    expect(() => middleware.use(req, res, next)).toThrow(
-      UnauthorizedException,
-    );
+    expect(() => middleware.use(req, res, next)).toThrow(UnauthorizedException);
     expect(next).not.toHaveBeenCalled();
   });
 
