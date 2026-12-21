@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreatePushSubscriptions1787000000000
-  implements MigrationInterface
-{
+export class CreatePushSubscriptions1787000000000 implements MigrationInterface {
   name = 'CreatePushSubscriptions1787000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

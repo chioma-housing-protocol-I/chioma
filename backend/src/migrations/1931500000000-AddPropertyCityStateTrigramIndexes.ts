@@ -17,9 +17,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * lookups, so this adds one per column without touching query code or
  * existing substring-match behavior.
  */
-export class AddPropertyCityStateTrigramIndexes1931500000000
-  implements MigrationInterface
-{
+export class AddPropertyCityStateTrigramIndexes1931500000000 implements MigrationInterface {
   name = 'AddPropertyCityStateTrigramIndexes1931500000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
