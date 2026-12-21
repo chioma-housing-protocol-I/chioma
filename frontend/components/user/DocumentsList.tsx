@@ -255,7 +255,7 @@ export function DocumentsList({
               </Button>
             ) : (
               <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0">
-                <Link href={`/landlords/documents/${row.original.id}`}>
+                <Link href={`/user/documents/${row.original.id}`}>
                   <Eye className="h-4 w-4" />
                   <span className="sr-only">View</span>
                 </Link>

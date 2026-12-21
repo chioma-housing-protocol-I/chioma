@@ -38,7 +38,7 @@ const RecentActivity = ({
           Recent Activity
         </h2>
         <Link
-          href="/user/activity"
+          href="/user/notifications"
           className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition-colors"
         >
           View All
@@ -95,7 +95,7 @@ const RecentActivity = ({
       </div>
 
       <Link
-        href="/user/activity"
+        href="/user/notifications"
         className="mt-6 w-full flex items-center justify-center space-x-2 py-3 text-sm font-semibold text-blue-200/60 hover:text-white hover:bg-white/5 rounded-xl transition-all border border-transparent hover:border-white/10 group"
       >
         <span>View All Activity</span>

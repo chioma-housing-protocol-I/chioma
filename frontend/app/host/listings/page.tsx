@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { MapPin, Bed, Bath, Plus, Eye, Pencil, Building2 } from 'lucide-react';
+import { MapPin, Bed, Bath, Plus, Eye, Building2 } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -135,14 +135,6 @@ export default function HostListingsPage() {
                       className="flex-1 flex items-center justify-center gap-1 py-2 bg-white/5 border border-white/10 rounded-lg text-sm hover:bg-white/10 transition-colors"
                     >
                       <Eye size={14} /> View
-                    </PrefetchLink>
-                    <PrefetchLink
-                      href={`/properties/${p.id}/edit`}
-                      prefetchKind="property"
-                      prefetchId={p.id}
-                      className="flex-1 flex items-center justify-center gap-1 py-2 bg-white/5 border border-white/10 rounded-lg text-sm hover:bg-white/10 transition-colors"
-                    >
-                      <Pencil size={14} /> Edit
                     </PrefetchLink>
                   </div>
                 </div>

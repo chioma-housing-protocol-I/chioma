@@ -123,7 +123,7 @@ export function ReviewsList({ className = '' }: ReviewsListProps) {
         cell: ({ row }) => (
           <div className="flex gap-1">
             <Link
-              href={`/tenant/reviews/${row.original.id}`}
+              href={`/user/reviews/${row.original.id}`}
               className="p-2 text-blue-300/40 hover:text-white hover:bg-white/10 rounded-lg transition-colors inline-flex"
             >
               <Edit3 className="h-4 w-4" />

@@ -237,7 +237,7 @@ export function MaintenanceList({ className = '' }: MaintenanceListProps) {
         id: 'actions',
         cell: ({ row }) => (
           <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0">
-            <Link href={`/landlords/maintenance/${row.original.id}`}>
+            <Link href={`/user/maintenance/${row.original.id}`}>
               <Eye className="h-4 w-4" />
               <span className="sr-only">View details</span>
             </Link>
@@ -357,7 +357,7 @@ export function MaintenanceList({ className = '' }: MaintenanceListProps) {
               actionLabel="Create Request"
               onAction={() => {
                 // Navigate to create maintenance request page
-                window.location.href = '/landlords/maintenance/new';
+                window.location.href = '/user/maintenance/new';
               }}
             />
           </div>

@@ -14,7 +14,7 @@ export default function TenantRouteError({
   const appError = classifyUnknownError(error, {
     source: 'app/user/error.tsx',
     action: 'render-tenant-error',
-    route: '/tenant',
+    route: '/user',
   });
 
   useEffect(() => {
