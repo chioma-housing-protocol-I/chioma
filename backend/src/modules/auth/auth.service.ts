@@ -121,7 +121,6 @@ export class AuthService {
       emailCollectedAt: new Date(),
       failedLoginAttempts: 0,
       isActive: true,
-      emailCollectedAt: new Date(),
     });
 
     const verificationToken = this.issueVerificationToken(user);
@@ -172,7 +171,10 @@ export class AuthService {
 
   async login(
     loginDto: LoginDto,
-    context?: { ipAddress?: string | undefined; userAgent?: string | undefined },
+    context?: {
+      ipAddress?: string | undefined;
+      userAgent?: string | undefined;
+    },
   ): Promise<AuthSuccessResponseDto | MfaRequiredResponseDto> {
     const { email, password } = loginDto;
 
@@ -694,7 +696,10 @@ export class AuthService {
    */
   private async detectLoginAnomaly(
     user: User,
-    context?: { ipAddress?: string | undefined; userAgent?: string | undefined },
+    context?: {
+      ipAddress?: string | undefined;
+      userAgent?: string | undefined;
+    },
   ): Promise<string[]> {
     if (!context?.ipAddress && !context?.userAgent) return [];
 
@@ -1003,7 +1008,10 @@ export class AuthService {
     email?: string | null;
     loginMethod: LoginMethod;
     status: LoginStatus;
-    context?: { ipAddress?: string | undefined; userAgent?: string | undefined };
+    context?: {
+      ipAddress?: string | undefined;
+      userAgent?: string | undefined;
+    };
     failureReason?: string;
     isSuspicious?: boolean;
     anomalyFlags?: string[];

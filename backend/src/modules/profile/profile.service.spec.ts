@@ -87,6 +87,7 @@ describe('ProfileService', () => {
 
   const mockUser: User = {
     id: 'user-123',
+    emailCollectedAt: null,
     email: 'test@example.com',
     password: 'hashedPassword',
     firstName: 'Test',

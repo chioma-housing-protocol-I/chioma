@@ -30,8 +30,6 @@ import {
   ReviewCostEstimateDto,
   SubmitCostEstimateDto,
   UpdateMaintenanceStatusDto,
-  CreateMaintenanceRequestDto,
-  UpdateMaintenanceStatusDto,
   QueryMaintenanceDto,
 } from './dto';
 import { UserRole } from '../users/entities/user.entity';

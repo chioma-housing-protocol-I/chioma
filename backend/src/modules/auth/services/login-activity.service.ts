@@ -7,7 +7,7 @@ import {
   LoginMethod,
 } from '../entities/login-activity.entity';
 import { User } from '../../users/entities/user.entity';
-import * as UAParser from 'ua-parser-js';
+import { UAParser } from 'ua-parser-js';
 
 export interface LoginContext {
   ipAddress?: string | undefined;

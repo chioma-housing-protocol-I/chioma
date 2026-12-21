@@ -338,7 +338,8 @@ export class AgreementsService {
     }
     if (dto.status === AgreementStatus.TERMINATED) {
       return await this.terminate(id, {
-        terminationReason: dto.reason || 'Agreement terminated via transition API',
+        terminationReason:
+          dto.reason || 'Agreement terminated via transition API',
       });
     }
     return await this.updateStatusWithGuard(

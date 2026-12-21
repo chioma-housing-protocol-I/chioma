@@ -22,7 +22,7 @@ export class AuditRetentionService {
    */
   private async deleteRetained(
     criteria: FindOptionsWhere<AuditLog>,
-  ): Promise<{ affected?: number }> {
+  ): Promise<{ affected?: number | null }> {
     return this.auditLogRepository.manager.transaction(async (manager) => {
       await manager.query(`SET LOCAL audit.allow_mutation = 'on'`);
       return manager.getRepository(AuditLog).delete(criteria);

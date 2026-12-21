@@ -34,6 +34,8 @@ describe('MaintenanceService', () => {
       propertiesService as never,
       usersService as never,
       reviewPromptService as never,
+      {} as never, // vendorRepo
+      {} as never, // paymentService
       configService as never,
     );
   });

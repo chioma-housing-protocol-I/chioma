@@ -13,7 +13,9 @@ describe('AgreementsController (state transitions)', () => {
 
   beforeEach(() => {
     service = {
-      sign: jest.fn().mockResolvedValue({ id: 'agr-1', status: AgreementStatus.SIGNED }),
+      sign: jest
+        .fn()
+        .mockResolvedValue({ id: 'agr-1', status: AgreementStatus.SIGNED }),
       activate: jest
         .fn()
         .mockResolvedValue({ id: 'agr-1', status: AgreementStatus.ACTIVE }),
@@ -24,17 +26,23 @@ describe('AgreementsController (state transitions)', () => {
         .fn()
         .mockResolvedValue({ id: 'agr-1', status: AgreementStatus.TERMINATED }),
     };
-    controller = new AgreementsController(service as unknown as AgreementsService);
+    controller = new AgreementsController(
+      service as unknown as AgreementsService,
+    );
   });
 
   it('sign delegates to service with idempotency payload', async () => {
     await controller.sign('agr-1', { idempotencyKey: 'idem-1' } as any);
-    expect(service.sign).toHaveBeenCalledWith('agr-1', { idempotencyKey: 'idem-1' });
+    expect(service.sign).toHaveBeenCalledWith('agr-1', {
+      idempotencyKey: 'idem-1',
+    });
   });
 
   it('activate delegates to service', async () => {
     await controller.activate('agr-1', { enforcePreconditions: true } as any);
-    expect(service.activate).toHaveBeenCalledWith('agr-1', { enforcePreconditions: true });
+    expect(service.activate).toHaveBeenCalledWith('agr-1', {
+      enforcePreconditions: true,
+    });
   });
 
   it('transition delegates to service', async () => {
@@ -50,6 +58,8 @@ describe('AgreementsController (state transitions)', () => {
 
   it('terminate delegates to service', async () => {
     await controller.terminate('agr-1', { terminationReason: 'end' } as any);
-    expect(service.terminate).toHaveBeenCalledWith('agr-1', { terminationReason: 'end' });
+    expect(service.terminate).toHaveBeenCalledWith('agr-1', {
+      terminationReason: 'end',
+    });
   });
 });

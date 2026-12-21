@@ -43,6 +43,7 @@ import { GuestReview } from '../reviews/entities/guest-review.entity';
 import { HostReview } from '../reviews/entities/host-review.entity';
 import { Message } from '../messaging/entities/message.entity';
 import { Participant } from '../messaging/entities/participant.entity';
+import { MessageRead } from '../messaging/entities/message-read.entity';
 import { Payment } from '../payments/entities/payment.entity';
 import { PaymentSchedule } from '../payments/entities/payment-schedule.entity';
 import { PaymentMethod } from '../payments/entities/payment-method.entity';
@@ -180,7 +181,7 @@ export class UsersService {
    * | GuestReview (as host)   | Anonymize guestId → ANONYMIZED_USER_ID, comment nulled          | Host's operational record kept; guest erased     |
    * | HostReview (as host)    | Soft-delete                                                     | User-authored content removed                    |
    * | HostReview (as guest)   | Anonymize hostId → ANONYMIZED_USER_ID, comment nulled           | Guest's operational record kept; host erased     |
-   * | Message / Participant   | Anonymize senderId/receiverId/userId → ANONYMIZED_USER_ID       | Conversation thread integrity preserved          |
+   * | Message / Participant   | Message senderId → NULL; participant + read rows deleted        | Conversation thread integrity preserved          |
    * | PropertyInquiry         | Anonymize PII fields + fromUserId/toUserId                      | Property record retained; sender identity erased |
    * | Payment                 | Nullify userId (set to NULL)                                    | Financial record retained for legal obligation   |
    * | PaymentSchedule         | Hard-delete (CASCADE already configured on entity)             | No legal hold; owned by user                     |
@@ -267,24 +268,12 @@ export class UsersService {
         },
       );
 
-      // ── 9. Messages: anonymize senderId / receiverId ──────────────────────
-      await manager.update(
-        Message,
-        { senderId: Number(userId) },
-        { senderId: 0 },
-      );
-      await manager.update(
-        Message,
-        { receiverId: Number(userId) },
-        { receiverId: 0 },
-      );
+      // ── 9. Messages: detach authorship, keep thread integrity ─────────────
+      await manager.update(Message, { senderId: userId }, { senderId: null });
 
-      // ── 10. Participants: anonymize userId ────────────────────────────────
-      await manager.update(
-        Participant,
-        { userId: Number(userId) },
-        { userId: 0 },
-      );
+      // ── 10. Conversations: remove membership and read receipts ────────────
+      await manager.delete(Participant, { userId });
+      await manager.delete(MessageRead, { userId });
 
       // ── 11. PropertyInquiries: anonymize PII + user references ────────────
       await manager.update(
@@ -304,7 +293,7 @@ export class UsersService {
       );
 
       // ── 12. Payments: nullify userId (financial record retained) ──────────
-      await manager.update(Payment, { userId }, { userId: null as any });
+      await manager.update(Payment, { userId }, { userId: () => 'NULL' });
 
       // ── 13. PaymentSchedules: hard-delete (cascade; no legal hold) ────────
       await manager.delete(PaymentSchedule, { userId });
@@ -342,7 +331,7 @@ export class UsersService {
             reviews: 'authored soft-deleted; received anonymized',
             guestReviews: 'authored soft-deleted; received anonymized',
             hostReviews: 'authored soft-deleted; received anonymized',
-            messages: 'senderId/receiverId anonymized',
+            messages: 'sender detached; memberships removed',
             participants: 'userId anonymized',
             inquiries: 'PII fields nulled; userIds anonymized',
             payments: 'userId nullified (financial record retained)',
@@ -364,7 +353,10 @@ export class UsersService {
   async updateConsent(
     userId: string,
     consent: UpdateConsentDto,
-    context?: { ipAddress?: string | undefined; userAgent?: string | undefined },
+    context?: {
+      ipAddress?: string | undefined;
+      userAgent?: string | undefined;
+    },
   ): Promise<{ message: string }> {
     const user = await this.requireUserById(userId);
     if (
@@ -839,7 +831,7 @@ export class UsersService {
     role: UserRole,
     adminId: string,
   ): Promise<AdminUserView> {
-    const user = await this.findById(userId);
+    const user = await this.requireUserById(userId);
     const previousRole = user.role;
 
     await this.userRepository.update(userId, { role });
@@ -942,6 +934,33 @@ export class UsersService {
     withDeleted = false,
   ): Promise<User> {
     return unwrap(await this.findById(userId, withDeleted));
+  }
+
+  /**
+   * Record that the user has completed email onboarding.
+   * Idempotent — safe to call multiple times.
+   */
+  async markEmailCollected(
+    userId: string,
+  ): Promise<{ emailCollectedAt: Date }> {
+    const user = await this.requireUserById(userId);
+    if (!user.emailCollectedAt) {
+      user.emailCollectedAt = new Date();
+      await this.userRepository.save(user);
+      this.logger.log(`Email onboarding completed for user: ${userId}`);
+    }
+    return { emailCollectedAt: user.emailCollectedAt };
+  }
+
+  /** Whether the user has completed email onboarding. */
+  async getEmailOnboardingStatus(
+    userId: string,
+  ): Promise<{ emailCollected: boolean; emailCollectedAt: Date | null }> {
+    const user = await this.requireUserById(userId);
+    return {
+      emailCollected: !!user.emailCollectedAt,
+      emailCollectedAt: user.emailCollectedAt ?? null,
+    };
   }
 
   async getUserById(userId: string, withDeleted = false): Promise<User> {

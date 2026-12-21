@@ -9,6 +9,7 @@ import { AuditService } from '../audit/audit.service';
 
 const baseUser: User = {
   id: 'u1',
+  verificationTokenExpires: null,
   email: 'test@example.com',
   password: 'hashed',
   firstName: 'Test',

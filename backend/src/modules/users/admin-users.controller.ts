@@ -98,7 +98,10 @@ export class AdminUsersController {
   @Patch(':id/role')
   @ApiOperation({ summary: 'Assign a role to a user (admin)' })
   @ApiResponse({ status: 200, description: 'Role assigned' })
-  @ApiResponse({ status: 403, description: 'Not permitted to assign this role' })
+  @ApiResponse({
+    status: 403,
+    description: 'Not permitted to assign this role',
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
   @AuditLog({
     action: AuditAction.PERMISSION_CHANGE,

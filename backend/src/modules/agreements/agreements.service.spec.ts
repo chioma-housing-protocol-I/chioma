@@ -696,7 +696,6 @@ describe('AgreementsService (lease extensions)', () => {
     });
   });
 
-
   describe('activate and transition', () => {
     it('activates a signed agreement when preconditions are satisfied', async () => {
       mockAgreementRepo.findOne.mockResolvedValue({
@@ -708,7 +707,9 @@ describe('AgreementsService (lease extensions)', () => {
       });
       mockAgreementRepo.save.mockImplementation((a) => Promise.resolve(a));
 
-      const result = await service.activate('agr-1', { enforcePreconditions: true });
+      const result = await service.activate('agr-1', {
+        enforcePreconditions: true,
+      });
 
       expect(result.status).toBe(AgreementStatus.ACTIVE);
       expect(mockAgreementRepo.save).toHaveBeenCalled();
@@ -723,7 +724,9 @@ describe('AgreementsService (lease extensions)', () => {
         securityDeposit: 2000,
       });
 
-      await expect(service.activate('agr-1', {})).rejects.toThrow(BadRequestException);
+      await expect(service.activate('agr-1', {})).rejects.toThrow(
+        BadRequestException,
+      );
       expect(mockAgreementRepo.save).not.toHaveBeenCalled();
     });
 
@@ -736,7 +739,9 @@ describe('AgreementsService (lease extensions)', () => {
         securityDeposit: 2000,
       });
 
-      await expect(service.activate('agr-1', {})).rejects.toThrow(BadRequestException);
+      await expect(service.activate('agr-1', {})).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('routes transition to sign for SIGNED target', async () => {
@@ -745,7 +750,9 @@ describe('AgreementsService (lease extensions)', () => {
         status: AgreementStatus.SIGNED,
       } as any);
 
-      await service.transition('agr-1', { status: AgreementStatus.SIGNED } as any);
+      await service.transition('agr-1', {
+        status: AgreementStatus.SIGNED,
+      } as any);
 
       expect(signSpy).toHaveBeenCalledWith('agr-1', {});
     });
@@ -766,5 +773,4 @@ describe('AgreementsService (lease extensions)', () => {
       });
     });
   });
-
 });
