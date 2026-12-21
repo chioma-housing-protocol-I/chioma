@@ -19,9 +19,6 @@ export default tseslint.config(
       'coverage/',
       '*.js',
       '*.json',
-      // These files are missing class declarations in upstream — pre-existing parse errors
-      'src/modules/users/users.controller.ts',
-      'src/modules/users/users.service.ts',
     ],
   },
   eslint.configs.recommended,
@@ -81,6 +78,13 @@ export default tseslint.config(
             "Do not use '<any>' type assertions. Use a proper type, a validated parse, or a documented narrow type with a runtime guard instead.",
         },
       ],
+    },
+  },
+  {
+    // CLI scripts and performance reports print to stdout by design.
+    files: ['scripts/**/*.ts', 'test/performance*.ts'],
+    rules: {
+      'no-console': 'off',
     },
   },
 );

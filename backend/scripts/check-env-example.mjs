@@ -13,7 +13,9 @@ const example = readFileSync(join(root, '.env.example'), 'utf8');
 
 const required = new Set([
   ...[...schema.matchAll(/config\.([A-Z][A-Z0-9_]+)/g)].map((m) => m[1]),
-  ...[...schema.matchAll(/'([A-Z][A-Z0-9_]*_(?:TTL|MAX|SECRET))'/g)].map((m) => m[1]),
+  ...[...schema.matchAll(/'([A-Z][A-Z0-9_]*_(?:TTL|MAX|SECRET))'/g)].map(
+    (m) => m[1],
+  ),
 ]);
 const documented = new Set(
   [...example.matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]),

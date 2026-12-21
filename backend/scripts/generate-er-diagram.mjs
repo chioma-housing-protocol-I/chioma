@@ -30,11 +30,16 @@ const edges = new Set();
 for (const file of walk(join(root, 'src')).sort()) {
   const src = readFileSync(file, 'utf8');
   const re = /@Entity\([^)]*\)\s*(?:@[\s\S]*?\)\s*)*export class (\w+)/g;
-  const classes = [...src.matchAll(re)].map((m) => ({ name: m[1], at: m.index }));
+  const classes = [...src.matchAll(re)].map((m) => ({
+    name: m[1],
+    at: m.index,
+  }));
   for (const [i, c] of classes.entries()) {
     entities.add(c.name);
     const body = src.slice(c.at, classes[i + 1]?.at ?? src.length);
-    for (const m of body.matchAll(/@(ManyToOne|OneToOne|ManyToMany)\(\s*\(\)\s*=>\s*(\w+)/g)) {
+    for (const m of body.matchAll(
+      /@(ManyToOne|OneToOne|ManyToMany)\(\s*\(\)\s*=>\s*(\w+)/g,
+    )) {
       edges.add(`  ${c.name} ${CARD[m[1]]} ${m[2]} : ${m[1]}`);
     }
   }
@@ -45,4 +50,6 @@ for (const e of [...entities].sort()) {
   if (![...edges].some((l) => l.includes(` ${e} `))) lines.push(`  ${e}`);
 }
 writeFileSync(out, lines.join('\n') + '\n');
-console.log(`Wrote ${entities.size} entities, ${edges.size} relations to ${out}`);
+console.log(
+  `Wrote ${entities.size} entities, ${edges.size} relations to ${out}`,
+);

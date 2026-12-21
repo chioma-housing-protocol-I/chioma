@@ -10,7 +10,7 @@ require('../test/setup-env');
 
 // Ensure global crypto for Node 18 (TypeORM uses crypto.randomUUID())
 if (typeof globalThis.crypto === 'undefined') {
-  (globalThis as any).crypto = require('crypto');
+  (globalThis as { crypto?: unknown }).crypto = require('crypto');
 }
 // Log unhandled errors so CI shows the real failure
 function logAndExit(label: string, err: unknown) {
