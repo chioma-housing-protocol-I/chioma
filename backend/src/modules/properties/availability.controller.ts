@@ -123,7 +123,7 @@ export class AvailabilityController {
     return this.availabilityService.setPriceRange(
       propertyId,
       dto,
-      (req.user as any).id,
+      (req.user as { id: string }).id,
     );
   }
 

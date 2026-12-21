@@ -32,6 +32,14 @@ import {
   BusinessRuleViolationError,
 } from '../../common/errors/domain-errors';
 
+/** Owner fields that may appear on public (unauthenticated) property responses. */
+const PUBLIC_OWNER_COLUMNS = [
+  'id',
+  'firstName',
+  'lastName',
+  'avatarUrl',
+] as const;
+
 @Injectable()
 export class PropertiesService {
   constructor(
@@ -140,7 +148,9 @@ export class PropertiesService {
       .createQueryBuilder('property')
       .leftJoinAndSelect('property.images', 'images')
       .leftJoinAndSelect('property.amenities', 'amenities')
-      .leftJoinAndSelect('property.owner', 'owner');
+      // Public listings expose only the owner's display profile, never PII.
+      .leftJoin('property.owner', 'owner')
+      .addSelect(PUBLIC_OWNER_COLUMNS.map((c) => `owner.${c}`));
 
     const propertyQueryBuilder = new PropertyQueryBuilder(baseQuery);
 
@@ -171,6 +181,16 @@ export class PropertiesService {
 
     if (property.status !== ListingStatus.PUBLISHED) {
       throw new PropertyNotFoundError(id);
+    }
+
+    // Anonymous callers get the owner's display profile only (no email,
+    // phone, KYC or login metadata).
+    if (property.owner) {
+      const publicOwner = {} as Record<string, unknown>;
+      for (const column of PUBLIC_OWNER_COLUMNS) {
+        publicOwner[column] = property.owner[column];
+      }
+      property.owner = publicOwner as unknown as Property['owner'];
     }
 
     return property;

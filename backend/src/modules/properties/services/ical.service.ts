@@ -67,7 +67,7 @@ export class ICalService {
   private escape(value: string): string {
     return value
       .replace(/\\/g, '\\\\')
-      .replace(/;/g, '\;')
+      .replace(/;/g, '\\;')
       .replace(/,/g, '\\,')
       .replace(/\r?\n/g, '\\n');
   }
