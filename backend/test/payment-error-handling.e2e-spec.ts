@@ -5,10 +5,10 @@ import { AppModule } from '../src/app.module';
 
 /**
  * Payment Error Handling Integration Tests
- * 
+ *
  * These tests verify that payment operations handle error conditions gracefully
  * and return appropriate error responses to clients.
- * 
+ *
  * Test coverage includes:
  * - Insufficient balance scenarios
  * - Invalid payment amounts
@@ -16,7 +16,7 @@ import { AppModule } from '../src/app.module';
  * - Invalid recipient addresses
  * - Transaction timeout handling
  * - Idempotency failures
- * 
+ *
  * Related to #2150
  */
 describe('Payment Error Handling (e2e)', () => {
@@ -347,7 +347,7 @@ describe('Payment Error Handling (e2e)', () => {
     it('should handle Stellar network timeout gracefully', async () => {
       // This test requires mocking the Stellar SDK to simulate timeout
       // Implementation depends on how the payment service is structured
-      
+
       const response = await request(app.getHttpServer())
         .post('/payments')
         .set('Authorization', `Bearer ${authToken}`)

@@ -17,6 +17,7 @@ describe('Webhook Delivery Integration (e2e)', () => {
 
   const mockEndpoint: WebhookEndpoint = {
     id: 'endpoint-uuid-1',
+    deletedAt: null,
     userId: 'user-1',
     url: 'https://mock.endpoint/webhook',
     events: ['payment.received', 'payment.failed'] as WebhookEvent[],

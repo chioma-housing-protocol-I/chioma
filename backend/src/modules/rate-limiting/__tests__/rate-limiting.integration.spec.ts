@@ -9,6 +9,66 @@ import { AbuseDetectionService } from '../services/abuse-detection.service';
 import { UserTier, EndpointCategory } from '../types/rate-limit.types';
 import { REDIS_CLIENT } from '../../../common/lock/redis-client.token';
 
+function createMemoryRedis() {
+  const store = new Map<string, { value: string; expiresAt: number | null }>();
+
+  const read = (key: string): string | null => {
+    const entry = store.get(key);
+    if (!entry) {
+      return null;
+    }
+    if (entry.expiresAt != null && entry.expiresAt <= Date.now()) {
+      store.delete(key);
+      return null;
+    }
+    return entry.value;
+  };
+
+  return {
+    async get(key: string): Promise<string | null> {
+      return read(key);
+    },
+    async del(key: string): Promise<number> {
+      return store.delete(key) ? 1 : 0;
+    },
+    async eval(
+      _script: string,
+      _numKeys: number,
+      key: string,
+      points: number | string,
+      durationSeconds: number | string,
+    ): Promise<number> {
+      const currentRaw = read(key);
+      const current = currentRaw == null ? 0 : Number(currentRaw);
+      const next = current + Number(points);
+      const previous = store.get(key);
+      store.set(key, {
+        value: String(next),
+        expiresAt:
+          currentRaw == null
+            ? Date.now() + Number(durationSeconds) * 1000
+            : (previous?.expiresAt ?? null),
+      });
+      return next;
+    },
+    reset(): void {
+      store.clear();
+    },
+  };
+}
+
+const memoryRedis = createMemoryRedis();
+
+@Module({})
+class RateLimitRedisTestModule {}
+
+const redisModule = {
+  module: RateLimitRedisTestModule,
+  global: true,
+  providers: [{ provide: REDIS_CLIENT, useValue: memoryRedis }],
+  exports: [REDIS_CLIENT],
+};
+
 describe('Rate Limiting Integration Tests', () => {
   let app: INestApplication;
   let moduleRef: TestingModule;

@@ -93,8 +93,7 @@ export const PERFORMANCE_REGRESSION_BASELINES: Record<
     path: '/health/detailed',
     baselineMs: 350,
     expectedStatus: [200, 503],
-    description:
-      'Subsystem diagnostics including database, cache, and stellar',
+    description: 'Subsystem diagnostics including database, cache, and stellar',
   },
   securityTxt: {
     id: 'security-txt',
@@ -103,7 +102,8 @@ export const PERFORMANCE_REGRESSION_BASELINES: Record<
     path: '/security.txt',
     baselineMs: 150,
     expectedStatus: 200,
-    description: 'RFC 9116 security contact and vulnerability disclosure policy',
+    description:
+      'RFC 9116 security contact and vulnerability disclosure policy',
   },
   docsJson: {
     id: 'docs-json',
@@ -239,8 +239,7 @@ export class PerformanceLatencyRecorder {
     const records = this.getAllRecords();
     const header =
       '| Endpoint | Baseline (ms) | 110% Limit (ms) | Recorded (ms) | % Baseline | Status |';
-    const separator =
-      '|---|---|---|---|---|---|';
+    const separator = '|---|---|---|---|---|---|';
     const lines = records.map(
       (r) =>
         `| ${r.method} ${r.path} | ${r.baselineMs} | ${r.thresholdMs} | ${r.recordedLatencyMs} | ${r.percentageOfBaseline}% | ${r.status} |`,
@@ -345,9 +344,11 @@ describe('Performance Regression Suite (#2213)', () => {
       };
 
       const regressedLatency = ceiling + 5; // 225ms
-      const record = recorder.record(mockBaseline, regressedLatency, [
-        220, 225, 230,
-      ]);
+      const record = recorder.record(
+        mockBaseline,
+        regressedLatency,
+        [220, 225, 230],
+      );
 
       expect(record.status).toBe('REGRESSION');
       expect(record.percentageOfBaseline).toBeGreaterThan(110);

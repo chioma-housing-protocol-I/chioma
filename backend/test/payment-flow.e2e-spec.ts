@@ -1135,7 +1135,7 @@ describe('End-to-End Payment Flow Integration (e2e)', () => {
   describe('Payment Security and Fraud Detection (E2E Test #5)', () => {
     it('should detect and flag suspicious payment patterns', async () => {
       // Rapid multiple payments (potential fraud)
-      const rapidPayments = [];
+      const rapidPayments: request.Test[] = [];
       for (let i = 0; i < 5; i++) {
         const paymentData = {
           amount: 999,
@@ -1171,7 +1171,7 @@ describe('End-to-End Payment Flow Integration (e2e)', () => {
       const userId = 'test-user-123';
 
       // Send payments up to velocity limit
-      const payments = [];
+      const payments: request.Test[] = [];
       for (let i = 0; i < 10; i++) {
         const paymentData = {
           amount: 100,
