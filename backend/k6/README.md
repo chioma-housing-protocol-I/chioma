@@ -106,9 +106,34 @@ Both test suites support the following environment variables:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `BASE_URL` | Target API origin | `http://localhost:5000` |
-| `K6_VUS_PEAK` | Peak virtual users (load test only) | `20` |
+| `K6_VUS_PEAK` | Peak virtual users (load test only) | `100` (#2262) |
 | `K6_RAMP_DURATION` | Ramp up/down duration (load test only) | `30s` |
 | `K6_HOLD_DURATION` | Steady state duration (load test only) | `1m` |
+
+## Recording results for trending (#2262)
+
+Each `workflow_dispatch` run of [`load-test.yml`](../../.github/workflows/load-test.yml)
+appends its key metrics (p95/p99 per scenario, error rate, VU count, timestamp)
+to a line-delimited history file via
+[`scripts/append-trend.js`](scripts/append-trend.js):
+
+```bash
+node backend/k6/scripts/append-trend.js \
+  k6-summary.json \
+  backend/k6/results/history.jsonl \
+  100 \
+  https://staging-api.chioma.com
+```
+
+The workflow downloads the previous run's `k6-load-test-trend-history-<target>`
+artifact before the test (best-effort — a missing artifact on the first run
+is not an error), appends this run's record, then re-uploads it with a
+90-day retention window, so the file accumulates one line per run instead of
+each run's results being discarded once the previous artifact expires.
+
+Run `node backend/k6/scripts/append-trend.js` locally the same way after a
+local `k6 run ... --summary-export=k6-summary.json` to add that run to your
+own local `backend/k6/results/history.jsonl`.
 
 ## CI/CD Integration
 

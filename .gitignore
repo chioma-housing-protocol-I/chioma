@@ -92,3 +92,4 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+backend/k6/results/*.jsonl
