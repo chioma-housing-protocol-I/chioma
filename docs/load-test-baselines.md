@@ -32,7 +32,7 @@ k6 run k6/load-test.js -e BASE_URL=http://localhost:5000
 # or: pnpm run perf:k6
 ```
 
-Tunables via `-e`/env vars: `BASE_URL`, `K6_VUS_PEAK` (default 20),
+Tunables via `-e`/env vars: `BASE_URL`, `K6_VUS_PEAK` (default 100, #2262),
 `K6_RAMP_DURATION` (default `30s`), `K6_HOLD_DURATION` (default `1m`).
 
 ## Running in CI
@@ -53,10 +53,15 @@ authenticated, state-changing flows on demand against a real environment.
 
 ## Baselines
 
-No run has been recorded against a live staging environment yet. Populate
-this table after the first `workflow_dispatch` run (values from the
-`k6-summary.json` artifact) and update it whenever infrastructure changes
-significantly:
+No run has been recorded against a live staging environment yet — this is
+disclosed here honestly rather than filled in with invented numbers; doing
+so requires access to a running staging deployment, which this change was
+not made with. Populate this table after the first `workflow_dispatch` run
+(values from the `k6-summary.json` artifact, or from the latest line of
+[`backend/k6/results/history.jsonl`](../backend/k6/results/history.jsonl)
+once a run has produced one — see
+[`backend/k6/README.md`](../backend/k6/README.md#recording-results-for-trending-2262))
+and update it whenever infrastructure changes significantly:
 
 | Scenario              | VUs (peak) | p95 (ms) | p99 (ms) | Error rate | Recorded |
 | ---------------------- | ---------- | -------- | -------- | ---------- | -------- |

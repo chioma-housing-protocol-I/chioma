@@ -1,5 +1,5 @@
 /**
- * k6 load/stress suite for issue #1616.
+ * k6 load/stress suite for issues #1616 and #2262.
  *
  * Covers the three core user flows: property search, booking creation, and
  * payment submission. Run against a target environment with:
@@ -9,13 +9,17 @@
  *
  * Tunables (all optional):
  *   BASE_URL          Target API origin (default http://localhost:5000)
- *   K6_VUS_PEAK        Peak virtual users per scenario (default 20)
+ *   K6_VUS_PEAK        Peak virtual users per scenario (default 100, #2262)
  *   K6_RAMP_DURATION   Ramp-up/ramp-down duration, e.g. "30s" (default 30s)
  *   K6_HOLD_DURATION   Steady-state hold duration, e.g. "1m" (default 1m)
  *
  * The target environment needs at least one published property for the
  * booking scenario to exercise real bookings — otherwise it logs a warning
  * in setup() and that scenario's iterations become no-ops.
+ *
+ * After a run, pass the `--summary-export` JSON to
+ * backend/k6/scripts/append-trend.js to record this run's p95/p99/error
+ * rate for trending across runs over time (see backend/k6/README.md).
  */
 import http from 'k6/http';
 import { check, sleep } from 'k6';
@@ -24,7 +28,7 @@ import { Rate, Trend } from 'k6/metrics';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:5000';
 const API = `${BASE_URL}/api/v1`;
 
-const VUS_PEAK = Number(__ENV.K6_VUS_PEAK || 20);
+const VUS_PEAK = Number(__ENV.K6_VUS_PEAK || 100);
 const RAMP_DURATION = __ENV.K6_RAMP_DURATION || '30s';
 const HOLD_DURATION = __ENV.K6_HOLD_DURATION || '1m';
 
